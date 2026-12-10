@@ -39,6 +39,8 @@ Open <http://localhost:8123>. To test a whole night quickly, open <http://localh
 | Laptop | ▲ LAPTOP bar, or Tab | Tap the bar |
 | Switch camera | Click on the map, or 1–9, 0, - | Tap on the map |
 
+**Options** (title screen): rename the characters. Names are saved in the browser and used on the game-over screen and in night intros. Leave a box empty for the default name.
+
 ## Adding your assets
 
 All content goes through **`js/content.js`**. The engine never names a character. It only knows slot ids `S`, `N`, `Y`, `M` (and `X` later).
@@ -108,6 +110,8 @@ export const FONTS = {
 Left `null`, similar system fonts are used. Colors are in `THEME` at the top of `js/ui.js`.
 
 ### Names and text
+
+In `NIGHTS[].intro`, write `{S}`, `{N}`, `{Y}` or `{M}` where a character's name should go. It shows the player's custom name from Options, or `SLOTS.<id>.name`.
 
 - `SLOTS.<id>.name`: the name on the game-over screen.
 - `ROOMS.<room>.name`: room names on buttons, the HUD and cameras.

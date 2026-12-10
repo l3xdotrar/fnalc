@@ -24,13 +24,16 @@ export function initInput(canvas, toLogical, h) {
   canvas.addEventListener('pointerleave', () => { pointer.inside = false; });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 
+  // Typing in a text box (Options) is left to the box: no game keys, no blocked Space.
+  const typing = e => e.target instanceof HTMLInputElement;
   addEventListener('keydown', e => {
+    if (typing(e)) return;
     if (PREVENT.includes(e.code)) e.preventDefault();
     if (e.repeat) return;
     keys.add(e.code);
     h.key(e.code);
   });
-  addEventListener('keyup', e => { keys.delete(e.code); h.keyUp(e.code); });
+  addEventListener('keyup', e => { if (typing(e)) return; keys.delete(e.code); h.keyUp(e.code); });
 
   // Release every hold when the page loses focus, so the window or a pan never sticks.
   const cancel = () => { keys.clear(); h.cancelAll(); };

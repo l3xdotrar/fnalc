@@ -28,7 +28,7 @@ resize();
 
 let state = null;
 function go(next, ...args) {
-  state?.exit?.();
+  state?.exit?.(next);
   state = next;
   state.enter?.(...args);
 }
@@ -89,12 +89,72 @@ function menuPanel(ctx) {
   ctx.fill();
 }
 
+// Title music keeps playing between the title and Options screens.
+let titleMusic = null;
+function menuMusic(on) {
+  if (on && !titleMusic) titleMusic = audio.loop('titleMusic', { volume: 0.6 });
+  else if (!on && titleMusic) { titleMusic.stop(); titleMusic = null; }
+}
+
+// Options: rename the characters. Real <input> boxes sit over the canvas, so phone keyboards work.
+const NAME_ROWS = { y: 250, gap: 70, labelX: 440, boxX: 500, boxW: 340, boxH: 50 };
+const options = {
+  enter() {
+    menuMusic(true);
+    this.boxes = Object.keys(SLOTS).map(id => {
+      const el = document.createElement('input');
+      el.type = 'text';
+      el.maxLength = save.NAME_MAX;
+      el.placeholder = SLOTS[id].name;
+      el.value = save.slotName(id) === SLOTS[id].name ? '' : save.slotName(id);
+      el.setAttribute('aria-label', `Name for character ${SLOTS[id].name}`);
+      el.className = 'name-box';
+      el.addEventListener('input', () => save.setName(id, el.value));
+      el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') el.blur(); });
+      document.body.appendChild(el);
+      return el;
+    });
+    this.place = () => this.boxes.forEach((el, i) => {
+      const r = NAME_ROWS;
+      Object.assign(el.style, {
+        left: `${offX + r.boxX * scale}px`, top: `${offY + (r.y + i * r.gap) * scale}px`,
+        width: `${r.boxW * scale}px`, height: `${r.boxH * scale}px`, fontSize: `${22 * scale}px`,
+      });
+    });
+    this.place();
+    addEventListener('resize', this.place);
+  },
+  exit(next) {
+    removeEventListener('resize', this.place);
+    this.boxes.forEach(el => el.remove());
+    if (next !== title) menuMusic(false);
+  },
+  draw(ctx) {
+    ui.darkBg(ctx);
+    ui.heading(ctx, 'Options', W / 2, 90, { size: 48 });
+    ui.heading(ctx, 'Character names', W / 2, 180, { size: 26, ow: 3 });
+    Object.keys(SLOTS).forEach((id, i) => {
+      const r = NAME_ROWS, y = r.y + i * r.gap + r.boxH / 2;
+      ui.heading(ctx, SLOTS[id].name, r.labelX, y, { size: 28, ow: 3, align: 'right' });
+    });
+    const bottom = NAME_ROWS.y + Object.keys(SLOTS).length * NAME_ROWS.gap;
+    ui.text(ctx, 'Leave a box empty to use the default name.', W / 2, bottom + 10, { size: 16, color: ui.THEME.border });
+    ui.button(ctx, 'reset', W / 2 - 230, bottom + 50, 220, 48, 'Reset names');
+    ui.button(ctx, 'back', W / 2 + 10, bottom + 50, 220, 48, 'Back');
+  },
+  press(id) {
+    if (id === 'back') go(title);
+    else if (id === 'reset') { save.resetNames(); this.boxes.forEach(el => { el.value = ''; }); }
+  },
+  key(code) { if (code === 'Escape') go(title); },
+};
+
 const title = {
   enter() {
-    this.music = audio.loop('titleMusic', { volume: 0.6 });
+    menuMusic(true);
     this.save = save.load();
   },
-  exit() { this.music.stop(); },
+  exit(next) { if (next !== options) menuMusic(false); },
   draw(ctx) {
     const bg = img(IMAGES.title);
     if (bg) {
@@ -113,12 +173,14 @@ const title = {
     ui.heading(ctx, TEXT.title, 230, 110, { size: 40, wrap: 330 });
     const nav = { style: 'nav', align: 'left', size: 32 };
     ui.button(ctx, 'new', 80, 300, 300, 48, 'New Game', nav);
+    let y = 356;
     const c = this.save.night;
-    if (c > 1 && c <= NIGHTS.length) ui.button(ctx, 'continue', 80, 356, 300, 48, `Continue: Night ${c}`, nav);
-    if (document.fullscreenEnabled) ui.button(ctx, 'fullscreen', 80, 412, 300, 48, document.fullscreenElement ? 'Exit Fullscreen' : 'Fullscreen', nav);
+    if (c > 1 && c <= NIGHTS.length) { ui.button(ctx, 'continue', 80, y, 300, 48, `Continue: Night ${c}`, nav); y += 56; }
+    ui.button(ctx, 'options', 80, y, 300, 48, 'Options', nav); y += 56;
+    if (document.fullscreenEnabled) ui.button(ctx, 'fullscreen', 80, y, 300, 48, document.fullscreenElement ? 'Exit Fullscreen' : 'Fullscreen', nav);
     if (TESTING.nightSelect) {
-      ui.text(ctx, 'TEST: start at night', 80, 520, { size: 16, align: 'left', color: ui.THEME.border });
-      NIGHTS.forEach((_, i) => ui.button(ctx, `night:${i + 1}`, 80 + i * 56, 540, 48, 40, `${i + 1}`, { size: 18 }));
+      ui.text(ctx, 'TEST: start at night', 80, 560, { size: 16, align: 'left', color: ui.THEME.border });
+      NIGHTS.forEach((_, i) => ui.button(ctx, `night:${i + 1}`, 80 + i * 56, 580, 48, 40, `${i + 1}`, { size: 18 }));
     }
     ui.text(ctx, TEXT.disclaimer, W - 16, 700, { size: 14, align: 'right' });
     problems.slice(0, 6).forEach((p, i) => ui.text(ctx, p, 16, 20 + i * 20, { size: 14, align: 'left', color: '#ff6b6b' }));
@@ -127,6 +189,7 @@ const title = {
     if (id === 'new') go(intro, 1);
     else if (id === 'continue') go(intro, this.save.night);
     else if (id === 'fullscreen') toggleFullscreen();
+    else if (id === 'options') go(options);
     else if (id.startsWith('night:')) go(intro, Number(id.slice(6)));
   },
 };
@@ -140,7 +203,7 @@ const intro = {
     ctx.globalAlpha = Math.min(1, this.t);
     ui.heading(ctx, '12:00 AM', W / 2, 260, { size: 60 });
     ui.heading(ctx, `Night ${this.n}`, W / 2, 335, { size: 32, ow: 3 });
-    ui.text(ctx, NIGHTS[this.n - 1].intro || '', W / 2, 440, { size: 20, color: '#eee' });
+    ui.text(ctx, save.fillNames(NIGHTS[this.n - 1].intro || ''), W / 2, 440, { size: 20, color: '#eee' });
     ctx.globalAlpha = 1;
     if (this.t > 0.8) {
       ui.button(ctx, 'skip', 0, 0, W, H, '', { invisible: true });
@@ -204,7 +267,7 @@ const gameover = {
   draw(ctx) {
     ui.darkBg(ctx);
     ui.heading(ctx, 'GAME OVER', W / 2, 230, { size: 60, outline: '#9b1035' });
-    ui.text(ctx, TEXT.found.replace('{name}', SLOTS[this.id].name), W / 2, 310, { size: 24 });
+    ui.text(ctx, TEXT.found.replace('{name}', save.slotName(this.id)), W / 2, 310, { size: 24 });
     ui.button(ctx, 'retry', W / 2 - 160, 400, 320, 52, `Retry Night ${this.n}`, { style: 'nav' });
     ui.button(ctx, 'title', W / 2 - 160, 470, 320, 52, 'Title Screen', { style: 'nav' });
   },

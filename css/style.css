@@ -31,3 +31,20 @@ html, body {
 @media (orientation: portrait) and (pointer: coarse) {
   #rotate { display: flex; }
 }
+
+/* Options: character name boxes, placed over the canvas by main.js */
+.name-box {
+  position: fixed;
+  box-sizing: border-box;
+  padding: 0 0.6em;
+  background: rgba(42, 20, 36, 0.94);
+  border: 3px solid #f4a6cf;
+  border-radius: 3px;
+  color: #ffe6f4;
+  font-family: "Segoe UI", "Trebuchet MS", sans-serif;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.name-box::placeholder { color: rgba(255, 230, 244, 0.45); }
+.name-box:focus { border-color: #ffbde1; background: rgba(92, 38, 74, 0.96); }

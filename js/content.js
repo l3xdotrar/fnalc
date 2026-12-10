@@ -121,7 +121,8 @@ export const PLAYER_START = 'innerN';
 // name: shown on the game-over screen. color: placeholder color. start: start room.
 // behavior: module in js/ai/behaviors/. moveInterval: seconds between move rolls.
 // hallFactor: move interval multiplier in halls. roomTime: seconds spent searching a target room.
-// checksClosets / closetTime: whether and how long it checks a closet. S never does; N, Y and M will.
+// checksClosets / closetTime: whether and how long it checks a closet. S never does; N, Y and M do.
+// closetApproach (optional): seconds from entering to opening the closet; default TUNING.closetApproach.
 // sprites: shown on cameras, picked by what the seeker is doing (any missing one falls back to `moving`):
 //   moving      - walking between rooms, and the first half of a stay
 //   staying     - from halfway through a stay
@@ -225,6 +226,7 @@ export const SLOTS = {
 };
 
 // aggression: 0-20 per slot (0 = never moves). startDelay: seconds before a slot starts moving.
+// intro: {S}, {N}, {Y}, {M} are replaced by the character's name (players can rename them in Options).
 export const NIGHTS = [
   {
     aggression: { S: 6 },
@@ -234,17 +236,17 @@ export const NIGHTS = [
   {
     aggression: { S: 7, N: 5 },
     startDelay: { S: 10, N: 30 },
-    intro: 'Someone else is looking tonight.\nN checks every classroom, closets included. Don\'t be in one when N opens it.',
+    intro: '{N} is joining the search.\n{N} checks every classroom, closets included. Don\'t be in one when {N} opens it.',
   },
   {
     aggression: { S: 8, N: 7, Y: 5 },
     startDelay: { S: 10, N: 30, Y: 50 },
-    intro: 'Y joins the search.\nY checks classrooms and closets like N, but stays much longer. Plan around the rooms Y is in.',
+    intro: '{Y} is joining the search.\n{Y} checks classrooms and closets like {N}, but stays much longer. Plan around the rooms {Y} is in.',
   },
   {
     aggression: { S: 9, N: 8, Y: 7, M: 6 },
     startDelay: { S: 10, N: 30, Y: 50, M: 70 },
-    intro: 'Everyone is looking now.\nM goes straight for the closets and opens them fast, but is slow in the halls. Watch where M is.',
+    intro: '{M} is joining the search.\n{M} goes straight for the closets and opens them fast, but is slow in the halls. Watch where {M} is.',
   },
   {
     aggression: { S: 11, N: 10, Y: 9, M: 8 },
