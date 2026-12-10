@@ -1,0 +1,6 @@
+# Local assistant config, not part of the game
+CLAUDE.md
+.claude/
+
+# Never publish a stray graph folder
+graphify-out/

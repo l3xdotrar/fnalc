@@ -1,0 +1,259 @@
+// FNALC content and tuning.
+// Everything you customize lives in this file: names, art, sound, text, map, nights and numbers.
+// Asset paths are relative to index.html, for example './assets/img/rooms/west-hall.webp'.
+// Leave a path as null to use the built-in gray-box placeholder.
+// See README.md, section "Adding your assets", for sizes and formats.
+
+export const TEXT = {
+  title: 'Five Nights at the Literature Club',
+  short: 'FNALC',
+  disclaimer: 'Unofficial fan game. Not affiliated with or endorsed by the original rights holders.',
+  warning: 'This game contains flashing images, loud sounds and jumpscares.',
+  found: 'You were found by {name}.',
+  end: 'That is every night so far. More are coming.',
+  captions: {
+    footsteps: '[Footsteps nearby, {dir}]',
+    enter: '[Someone comes into the room]',
+    approach: '[Footsteps coming this way, {dir}]',
+    closetApproach: '[Footsteps come toward the closet]',
+    closetOpen: '[The closet door opens]',
+    closetClose: '[The closet door closes]',
+    noiseMove: '[You stumble, out of breath]',
+    nearby: 'You hear movement.',
+    tooTired: 'Too tired.',
+    batteryDead: 'The laptop battery is dead.',
+  },
+};
+
+export const TUNING = {
+  hourSeconds: 75,                 // 6 hours of 75 s = 7.5 min per night
+  stamina: {
+    start: 150,                    // also the maximum
+    regen: 6,                      // per second while not moving
+    moveCost: 10,                  // per room change
+    hideCost: 5,                   // entering or leaving the closet
+    windedBelow: 25,               // moving below this is loud
+  },
+  battery: { start: 100, idleDrain: 0.02, openDrain: 0.35 },
+  moveTime: 1.5,                   // seconds the player takes to change rooms
+  closetApproach: 1.5,             // seconds between a seeker entering and opening the closet
+  enterGrace: 2,                   // warning (approaching footsteps) before a seeker steps into your room
+  nearby: { chancePerSecond: 0.1, cooldown: 10 }, // movement sound while a seeker is in or next to your room
+  aggressionBumpHours: [2, 4],     // every slot gets +1 aggression at these hours
+};
+
+// Default closet position in a classroom image (1280x720 space). It is also the tap area for hiding.
+// A room can override it with its own `closetRect`.
+export const LAYOUT = {
+  closet: { x: 960, y: 170, w: 220, h: 380 },
+};
+
+export const IMAGES = {
+  title: './assets/img/Protagonist_Bedroom.webp',   // title screen background (darkened for the text)
+  closet: null,   // 1280x720 transparent overlay: the view from inside the closet (slats)
+};
+
+// Optional font files (.ttf/.otf/.woff2). DDLC uses Riffic Free Bold for headings and buttons,
+// Aller for body text. Left null, a similar system font is used.
+export const FONTS = {
+  heading: null,   // e.g. './assets/fonts/RifficFree-Bold.ttf'
+  body: null,      // e.g. './assets/fonts/Aller_Rg.ttf'
+};
+
+export const AUDIO = {
+  titleMusic: './assets/audio/menu.mp3',    // loop on the title screen
+  ambience: './assets/audio/ambiance.mp3',  // loop for the whole night
+  gameOver: './assets/audio/caught.mp3',    // loop on the game-over screen
+  uiHover: './assets/audio/hover.mp3',      // mouse moves onto a button
+  uiSelect: './assets/audio/select.mp3',    // a button is pressed
+  closetLoop: './assets/audio/closet.mp3',  // loop while you hide in a closet
+  nearby: './assets/audio/movement.mp3',    // now and then while a seeker is in or next to your room
+  footsteps: null,    // a seeker in a room next to yours
+  doorOpen: null,     // a seeker comes into your room
+  playerStep: null,   // you change rooms
+  closetOpen: './assets/audio/closet-open.mp3',    // leaving the closet, or a seeker opening it
+  closetClose: './assets/audio/closet-close.mp3',  // getting into the closet, or a seeker closing it
+  gasp: null,         // you moved while winded
+  laptopOpen: null,
+  laptopClose: null,
+  camSwitch: null,
+  batteryDead: null,
+  chime: null,        // 6 AM
+  jumpscare: './assets/audio/mscare.mp3',  // used when a slot has no jumpscare sound of its own
+};
+
+// Map graph: three halls in an H, two inner classes, three outer classes on each side.
+// cam: camera number (null = no camera). kind: hall or class. closet: has a hiding spot.
+// noPlayer: the player can't go there. image: background, shared by the room view and its camera.
+// Backgrounds are stretched to 1280x720; all positions below are in that space.
+// closetRect: where this room's closet is in its image (defaults to LAYOUT.closet).
+// spot: where a seeker stands on the camera (bottom-center, h = height). Sprites are cut off at the
+// bottom, so y = 720 puts the cut on the frame edge.
+// map: rectangle on the laptop's map. short: label on the map.
+const HALL = './assets/img/Corridor.webp';   // background for all three halls
+const INNER = './assets/img/Club.webp';      // background for the two inner classes
+const OUTER = './assets/img/Class.webp';     // background for the six outer classes
+const INNER_CLOSET = { x: 918, y: 281, w: 109, h: 169 };   // matches the back-right cabinet in the owner's inner-class art
+const OUTER_CLOSET = { x: 1052, y: 292, w: 87, h: 137 };   // matches the panel right of the door in the owner's outer-class art
+const HALL_SPOT = { x: 640, y: 720, h: 640 };
+const CLASS_SPOT = { x: 560, y: 720, h: 600 };
+const inner = { kind: 'class', closet: true, image: INNER, closetRect: INNER_CLOSET, spot: CLASS_SPOT };
+const outer = { kind: 'class', closet: true, image: OUTER, closetRect: OUTER_CLOSET, spot: CLASS_SPOT };
+const hall = { kind: 'hall', image: HALL, spot: HALL_SPOT };
+export const ROOMS = {
+  hallW:  { ...hall,  name: 'West hall', short: 'W',   cam: 1,  links: ['W1', 'W2', 'W3', 'innerN', 'innerS', 'cross', 'cafeteria'], map: { x: 952, y: 110, w: 46, h: 388 } },
+  hallE:  { ...hall,  name: 'East hall', short: 'E',   cam: 2,  links: ['E1', 'E2', 'E3', 'innerN', 'innerS', 'cross'], map: { x: 1124, y: 110, w: 46, h: 388 } },
+  cross:  { ...hall,  name: 'Cross hall', short: 'Cross',  cam: 3,  links: ['hallW', 'hallE'], map: { x: 1004, y: 282, w: 114, h: 44 } },
+  innerN: { ...inner, name: 'Inner north', short: 'North', cam: 4,  links: ['hallW', 'hallE'], map: { x: 1006, y: 150, w: 110, h: 96 } },
+  innerS: { ...inner, name: 'Inner south', short: 'South', cam: 5,  links: ['hallW', 'hallE'], map: { x: 1006, y: 362, w: 110, h: 96 } },
+  W1:     { ...outer, name: 'Class W1', short: 'W1',    cam: 6,  links: ['hallW'], map: { x: 878, y: 130, w: 66, h: 80 } },
+  W2:     { ...outer, name: 'Class W2', short: 'W2',    cam: 7,  links: ['hallW'], map: { x: 878, y: 264, w: 66, h: 80 } },
+  W3:     { ...outer, name: 'Class W3', short: 'W3',    cam: 8,  links: ['hallW'], map: { x: 878, y: 398, w: 66, h: 80 } },
+  E1:     { ...outer, name: 'Class E1', short: 'E1',    cam: 9,  links: ['hallE'], map: { x: 1178, y: 130, w: 66, h: 80 } },
+  E2:     { ...outer, name: 'Class E2', short: 'E2',    cam: 10, links: ['hallE'], map: { x: 1178, y: 264, w: 66, h: 80 } },
+  E3:     { ...outer, name: 'Class E3', short: 'E3',    cam: 11, links: ['hallE'], map: { x: 1178, y: 398, w: 66, h: 80 } },
+  cafeteria: { name: 'Cafeteria', cam: null, kind: 'offmap', noPlayer: true, links: ['hallW'], map: { x: 940, y: 512, w: 70, h: 30 } },
+};
+
+export const PLAYER_START = 'innerN';
+
+// Seekers. The engine only knows the id (S, N, Y, M, later X).
+// name: shown on the game-over screen. color: placeholder color. start: start room.
+// behavior: module in js/ai/behaviors/. moveInterval: seconds between move rolls.
+// hallFactor: move interval multiplier in halls. roomTime: seconds spent searching a target room.
+// checksClosets / closetTime: whether and how long it checks a closet. S never does; N, Y and M will.
+// sprites: shown on cameras, picked by what the seeker is doing (any missing one falls back to `moving`):
+//   moving      - walking between rooms, and the first half of a stay
+//   staying     - from halfway through a stay
+//   leaving     - the last leavingTime seconds of a stay (default 2); the seeker leaves right after
+//   leavingRare - replaces `leaving` with chance leavingRareChance (rolled once per stay)
+//   found       - the jumpscare, shown when this seeker finds you (keeps its shape, fills the screen height)
+// images.closet: seen through the slats during a closet check.
+// images.jumpscare: optional full-screen 1280x720 jumpscare; overrides sprites.found.
+export const SLOTS = {
+  S: {
+    name: 'S',
+    color: '#7fb3ff',
+    start: 'cafeteria',
+    behavior: 'patrol',
+    moveInterval: 2.5,
+    hallFactor: 1,
+    roomTime: 7,                   // long enough to show all three stages: 3.5 s, 1.5 s, 2 s
+    leavingTime: 2,
+    checksClosets: false,
+    closetTime: 3,                 // unused while checksClosets is false
+    cafeteriaChance: 0.15,         // per visit to a hall
+    cafeteriaStay: [40, 80],       // seconds, min and max
+    sprites: {
+      moving: './assets/img/Sneutral.webp',
+      staying: './assets/img/Ssad.webp',
+      leaving: './assets/img/Sdistress.webp',
+      leavingRare: './assets/img/Sspecial.webp',
+      found: './assets/img/Shappy.webp',
+    },
+    leavingRareChance: 0.1,
+    images: { closet: null, jumpscare: null },
+    sounds: { jumpscare: null },
+  },
+  N: {
+    name: 'N',
+    color: '#ff9ec4',
+    start: 'cafeteria',
+    behavior: 'classes',           // sweeps classrooms, passing through halls
+    moveInterval: 2.5,
+    hallFactor: 1,
+    roomTime: 7,
+    leavingTime: 2,
+    checksClosets: true,
+    closetTime: 3,                 // opens the closet 1.5 s after entering, keeps it open 3 s
+    sprites: {
+      moving: './assets/img/Nneutral.webp',
+      staying: './assets/img/Nsad.webp',
+      leaving: './assets/img/Ndistress.webp',
+      leavingRare: './assets/img/Nspecial.webp',
+      found: './assets/img/Nhappy.webp',
+    },
+    leavingRareChance: 0.1,
+    images: { closet: null, jumpscare: null },
+    sounds: { jumpscare: null },
+  },
+  Y: {
+    name: 'Y',
+    color: '#b18cff',
+    start: 'cafeteria',
+    behavior: 'classes',           // same route as N, but lingers
+    moveInterval: 3,
+    hallFactor: 1,
+    roomTime: 12,                  // long stays: blocks a room for a while
+    leavingTime: 2,
+    checksClosets: true,
+    closetTime: 7,                 // opens the closet 1.5 s after entering, keeps it open 7 s
+    sprites: {
+      moving: './assets/img/Yneutral.webp',
+      staying: './assets/img/Ysad.webp',
+      leaving: './assets/img/Ydistress.webp',
+      leavingRare: './assets/img/Yspecial.webp',
+      found: './assets/img/Yhappy.webp',
+    },
+    leavingRareChance: 0.1,
+    images: { closet: null, jumpscare: null },
+    sounds: { jumpscare: null },
+  },
+  M: {
+    name: 'M',
+    color: '#7fdc9c',
+    start: 'cafeteria',
+    behavior: 'classes',           // heads for the next classroom closet
+    moveInterval: 1.5,             // quick between classrooms...
+    hallFactor: 3,                 // ...but 4.5 s per step out of a hall
+    roomTime: 4,                   // short stays: moving 2 s, staying 1 s, leaving 1 s
+    leavingTime: 1,
+    checksClosets: true,
+    closetApproach: 0.5,           // overrides TUNING.closetApproach: straight to the closet
+    closetTime: 2,
+    sprites: {
+      moving: './assets/img/Mneutral.webp',
+      staying: './assets/img/Msad.webp',
+      leaving: './assets/img/Mdistress.webp',
+      leavingRare: './assets/img/Mspecial.webp',
+      found: './assets/img/Mhappy.webp',
+    },
+    leavingRareChance: 0.1,
+    images: { closet: null, jumpscare: null },
+    sounds: { jumpscare: null },
+  },
+};
+
+// aggression: 0-20 per slot (0 = never moves). startDelay: seconds before a slot starts moving.
+export const NIGHTS = [
+  {
+    aggression: { S: 6 },
+    startDelay: { S: 10 },
+    intro: 'Stay hidden until 6 AM.\nWatch the cameras, keep moving, and hide in a closet when someone comes close.',
+  },
+  {
+    aggression: { S: 7, N: 5 },
+    startDelay: { S: 10, N: 30 },
+    intro: 'Someone else is looking tonight.\nN checks every classroom, closets included. Don\'t be in one when N opens it.',
+  },
+  {
+    aggression: { S: 8, N: 7, Y: 5 },
+    startDelay: { S: 10, N: 30, Y: 50 },
+    intro: 'Y joins the search.\nY checks classrooms and closets like N, but stays much longer. Plan around the rooms Y is in.',
+  },
+  {
+    aggression: { S: 9, N: 8, Y: 7, M: 6 },
+    startDelay: { S: 10, N: 30, Y: 50, M: 70 },
+    intro: 'Everyone is looking now.\nM goes straight for the closets and opens them fast, but is slow in the halls. Watch where M is.',
+  },
+  {
+    aggression: { S: 11, N: 10, Y: 9, M: 8 },
+    startDelay: { S: 5, N: 20, Y: 35, M: 50 },
+    intro: 'They know you\'re here.\nEveryone moves faster tonight.',
+  },
+];
+
+// Testing aids. Set nightSelect to false before publishing.
+export const TESTING = {
+  nightSelect: true,               // title screen: buttons to start any night directly
+};
