@@ -71,7 +71,7 @@ export class Director {
 
   at(room) { return this.agents.filter(a => a.room === room); }
   active() { return this.agents.filter(a => a.wait <= 0); }
-  onBreak(a) { return !!a.slot.breakRoom && (a.room === a.slot.breakRoom || a.path.at(-1) === a.slot.breakRoom); }
+  onBreak(a) { return !!a.slot.breakRoom && (a.room === a.slot.breakRoom || a.path[a.path.length - 1] === a.slot.breakRoom); }
 
   interval(a) {
     return a.slot.moveInterval * (ROOMS[a.room].kind === 'hall' ? a.slot.hallFactor ?? 1 : 1);

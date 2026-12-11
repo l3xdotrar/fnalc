@@ -11,6 +11,7 @@ export const TEXT = {
   warning: 'This game contains flashing images, loud sounds and jumpscares.',
   found: 'You were found by {name}.',
   end: 'That is every night so far. More are coming.',
+  iosFullscreen: 'Safari on iPhone can\'t play pages fullscreen. Tap Share, then Add to Home Screen, and open FNALC from the new icon.',
   captions: {
     footsteps: '[Footsteps nearby, {dir}]',
     enter: '[Someone comes into the room]',
@@ -160,7 +161,7 @@ export const PLAYER_START = 'innerN';
 // images.jumpscare: optional full-screen 1280x720 jumpscare; overrides sprites.found.
 export const SLOTS = {
   S: {
-    name: 'S',
+    name: 'Sayori',
     color: '#7fb3ff',
     start: 'cafeteria',
     behavior: 'patrol',
@@ -185,7 +186,7 @@ export const SLOTS = {
     sounds: { jumpscare: null },
   },
   N: {
-    name: 'N',
+    name: 'Natsuki',
     color: '#ff9ec4',
     start: 'cafeteria',
     behavior: 'classes',           // sweeps classrooms, passing through halls
@@ -212,7 +213,7 @@ export const SLOTS = {
     sounds: { jumpscare: null },
   },
   Y: {
-    name: 'Y',
+    name: 'Yuri',
     color: '#b18cff',
     start: 'cafeteria',
     behavior: 'classes',           // same route as N, but lingers
@@ -237,7 +238,7 @@ export const SLOTS = {
     sounds: { jumpscare: null },
   },
   M: {
-    name: 'M',
+    name: 'Monika',
     color: '#7fdc9c',
     start: 'cafeteria',
     behavior: 'classes',           // heads for the next classroom closet

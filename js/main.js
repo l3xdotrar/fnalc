@@ -17,6 +17,9 @@ const speed = Number(new URLSearchParams(location.search).get('speed')) || 1; //
 let dpr = 1, scale = 1, offX = 0, offY = 0;
 function resize() {
   dpr = devicePixelRatio || 1;
+  // Size the canvas to what is really visible: on iPhone, CSS 100vh reaches behind Safari's toolbars.
+  canvas.style.width = `${innerWidth}px`;
+  canvas.style.height = `${innerHeight}px`;
   canvas.width = Math.round(innerWidth * dpr);
   canvas.height = Math.round(innerHeight * dpr);
   scale = Math.min(innerWidth / W, innerHeight / H);
@@ -24,7 +27,12 @@ function resize() {
   offY = (innerHeight - H * scale) / 2;
 }
 addEventListener('resize', resize);
+// iOS reports the new size late after rotating, and moves the page when the keyboard opens.
+addEventListener('orientationchange', () => setTimeout(resize, 300));
+window.visualViewport?.addEventListener('resize', resize);
 resize();
+// iOS ignores user-scalable=no; stop pinch zoom here.
+document.addEventListener('gesturestart', e => e.preventDefault());
 
 let state = null;
 function go(next, ...args) {
@@ -33,11 +41,21 @@ function go(next, ...args) {
   state.enter?.(...args);
 }
 
+// Fullscreen, with Safari's webkit names. iPhone Safari has no fullscreen for pages at all:
+// there the button explains Add to Home Screen, which opens the game without browser bars (manifest).
+const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+const fsAvailable = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () => navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+const showFullscreenButton = () => fsAvailable() || (isIOS && !isStandalone());
+
 function toggleFullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else document.documentElement.requestFullscreen()
-    .then(() => screen.orientation?.lock?.('landscape'))
-    .catch(() => {});
+  const d = document, el = d.documentElement;
+  if (fsElement()) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+  else if (fsAvailable()) {
+    const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+    Promise.resolve(p).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+  } else ui.caption(TEXT.iosFullscreen, 8);
 }
 
 // --- screens ---
@@ -123,6 +141,8 @@ const options = {
     });
     this.place();
     addEventListener('resize', this.place);
+    // iOS scrolls the page to show a focused box above the keyboard and doesn't scroll back.
+    this.boxes.forEach(el => el.addEventListener('blur', () => scrollTo(0, 0)));
   },
   exit(next) {
     removeEventListener('resize', this.place);
@@ -177,13 +197,14 @@ const title = {
     const c = this.save.night;
     if (c > 1 && c <= NIGHTS.length) { ui.button(ctx, 'continue', 80, y, 300, 48, `Continue: Night ${c}`, nav); y += 56; }
     ui.button(ctx, 'options', 80, y, 300, 48, 'Options', nav); y += 56;
-    if (document.fullscreenEnabled) ui.button(ctx, 'fullscreen', 80, y, 300, 48, document.fullscreenElement ? 'Exit Fullscreen' : 'Fullscreen', nav);
+    if (showFullscreenButton()) ui.button(ctx, 'fullscreen', 80, y, 300, 48, fsElement() ? 'Exit Fullscreen' : 'Fullscreen', nav);
     if (TESTING.nightSelect) {
       ui.text(ctx, 'TEST: start at night', 80, 560, { size: 16, align: 'left', color: ui.THEME.border });
       NIGHTS.forEach((_, i) => ui.button(ctx, `night:${i + 1}`, 80 + i * 56, 580, 48, 40, `${i + 1}`, { size: 18 }));
     }
     ui.text(ctx, TEXT.disclaimer, W - 16, 700, { size: 14, align: 'right' });
     problems.slice(0, 6).forEach((p, i) => ui.text(ctx, p, 16, 20 + i * 20, { size: 14, align: 'left', color: '#ff6b6b' }));
+    ui.drawCaptions(ctx); // the iPhone fullscreen hint
   },
   press(id) {
     if (id === 'new') go(intro, 1);

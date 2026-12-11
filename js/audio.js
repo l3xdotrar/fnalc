@@ -6,6 +6,8 @@ const buffers = {}; // path -> AudioBuffer
 
 export function unlock() {
   if (!ctx) {
+    // iPhone: play through the ringer/silent switch like a game, not like a web page (Safari 17+).
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* not supported */ }
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     master = ctx.createGain();
     master.gain.value = 0.8;
@@ -18,7 +20,8 @@ export function unlock() {
 }
 
 export function resume() {
-  if (ctx && ctx.state === 'suspended') ctx.resume();
+  // Safari uses 'interrupted' after a call, Siri or switching apps.
+  if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {});
 }
 
 export async function loadBuffer(path) {

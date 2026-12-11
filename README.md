@@ -20,6 +20,13 @@ python serve.py 8123
 
 Open <http://localhost:8123>. To test a whole night quickly, open <http://localhost:8123/?speed=10> (10× game time).
 
+## iPhone and iPad
+
+- Safari on iPhone can't put a web page in fullscreen. To play without the browser bars, tap **Share**, then **Add to Home Screen**, and open FNALC from the new icon. The Fullscreen button on the title screen explains this.
+- Sound plays even with the silent switch on (Safari 17 and later).
+- If something breaks, the error shows in a red box at the bottom of the screen. Tap the box to hide it.
+- To test on your own iPhone before publishing, run `python serve.py 8123 lan` and open the address it prints on the phone. The phone must be on the same Wi-Fi. Anyone on that network can reach the game while the server runs.
+
 ## How to play
 
 - **Stamina:** You have 40. Changing rooms costs 20, opening the laptop costs 8 (closing is free), entering or leaving a closet costs 5. It refills at 6 per second while you aren't moving.

@@ -6,12 +6,29 @@ html, body {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+/* Script errors, shown by index.html for phones without a developer console. Tap to hide. */
+#errors {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  max-height: 40%;
+  overflow: auto;
+  margin: 0;
+  padding: 8px;
+  background: rgba(40, 0, 0, 0.9);
+  color: #ffb3b3;
+  font: 12px monospace;
+  white-space: pre-wrap;
+  z-index: 10;
 }
 
 #game {
   display: block;
-  width: 100vw;
-  height: 100vh;
+  width: 100%;       /* main.js sets the exact visible size */
+  height: 100%;
   touch-action: none; /* the game handles drag and hold itself */
 }
 
