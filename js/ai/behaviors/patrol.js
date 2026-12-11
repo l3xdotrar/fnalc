@@ -1,6 +1,7 @@
 // Alternates hall and classroom, visiting the least recently searched one next.
-// From a hall it sometimes leaves for the cafeteria (slot.cafeteriaChance) and stays there a while.
+// From a hall it sometimes takes a break in slot.breakRoom (breakChance) and stays there a while (breakStay).
 import { ROOMS } from '../../content.js';
+import { between } from '../director.js';
 
 function leastRecent(a, rooms) {
   let best = null, bestT = Infinity;
@@ -17,8 +18,8 @@ export default {
     const of = kind => r.links.filter(l => ROOMS[l].kind === kind);
     if (r.kind === 'offmap') return { room: r.links[0] };
     if (r.kind === 'hall') {
-      const [lo, hi] = a.slot.cafeteriaStay;
-      if (Math.random() < a.slot.cafeteriaChance) return { room: 'cafeteria', stay: lo + Math.random() * (hi - lo) };
+      const s = a.slot;
+      if (s.breakRoom && Math.random() < (s.breakChance ?? 0)) return { room: s.breakRoom, stay: between(s.breakStay), brk: true };
       const classes = of('class');
       return { room: leastRecent(a, classes.length ? classes : of('hall')) };
     }

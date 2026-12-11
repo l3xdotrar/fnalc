@@ -22,12 +22,20 @@ Open <http://localhost:8123>. To test a whole night quickly, open <http://localh
 
 ## How to play
 
-- **Stamina:** changing rooms costs 10, entering or leaving a closet costs 5. It refills while you aren't moving.
-- **Winded:** below 25 stamina, moving is loud. Anyone in your room or next to it hears it and comes to search.
+- **Stamina:** You have 40. Changing rooms costs 20, opening the laptop costs 8 (closing is free), entering or leaving a closet costs 5. It refills at 6 per second while you aren't moving.
+- **Winded:** below 30 stamina, moving is loud. Anyone in your room or next to it hears it and comes to search.
 - **You're found when:**
   - a seeker comes into your room while you're in the open, or you walk into theirs
   - a seeker comes into your room while your laptop is open: the screen glows
-  - a seeker opens your closet. S never checks closets; N, Y and M do
+  - a seeker opens your closet. S never checks closets; N, Y and M do, if they're suspicious
+- **Suspicion:** N, Y and M open a closet only sometimes. Each one remembers what it heard, room by room, and forgets slowly. They get more suspicious when you:
+  - stumble while winded, or get in or out of a closet near them
+  - open the laptop near them, or leave it open while they're next door
+  - walk into a room next to them
+  - keep hiding in the same closet
+
+  M is more likely to check than the others. Seekers that meet share what they suspect.
+- **Breathers:** when seekers stay close to you for a while, the nearest ones leave on a break. S goes to the cafeteria; N and Y go to the library, sometimes together. M never leaves.
 - **Laptop:** cameras in all 11 rooms. Battery drains while it's open.
 
 ## Controls
@@ -136,7 +144,8 @@ assets/
 
 - `TUNING` in `content.js`: night length, stamina costs, battery, move time, closet timing.
 - `NIGHTS`: each slot's aggression (0–20) and start delay.
-- `SLOTS.<id>`: move interval, hall speed, search time, closet checks, cafeteria trips.
+- `SLOTS.<id>`: move interval, hall speed, search time, closet checks (`closetBias`), breaks (`breakRoom`, `breakChance`, `breakStay`, `breakWith`).
+- `TUNING.suspicion` and `TUNING.tension`: how suspicion builds and fades, and when seekers are sent away. A night's `closetBase` sets the base chance to open a closet.
 
 ## Testing a night
 

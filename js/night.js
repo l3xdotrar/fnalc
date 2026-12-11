@@ -22,6 +22,7 @@ export class Night {
   constructor(n, cfg, hooks) {
     this.n = n;
     this.hooks = hooks;
+    this.hourSeconds = cfg.hourSeconds ?? TUNING.hourSeconds;
     this.t = 0;
     this.hour = 0;
     this.stamina = TUNING.stamina.start;
@@ -76,7 +77,7 @@ export class Night {
   tick(dt) {
     if (this.ended) return;
     this.t += dt;
-    const h = Math.floor(this.t / TUNING.hourSeconds);
+    const h = Math.floor(this.t / this.hourSeconds);
     if (h !== this.hour) {
       this.hour = h;
       if (h >= 6) { this.end(); return this.hooks.onWin(); }
@@ -88,6 +89,7 @@ export class Night {
       if (this.transit.t >= TUNING.moveTime) {
         this.room = this.transit.to;
         this.transit = null;
+        this.director.hear('step', this.room);
         this.director.emit('onPlayerMove', this.room);
       }
     }
@@ -137,6 +139,20 @@ export class Night {
     this.stamina -= TUNING.stamina.hideCost;
     this.hidden = !this.hidden;
     audio.play(this.hidden ? 'closetClose' : 'closetOpen');
+    this.director.hear('closetDoor', this.room);
+    if (this.hidden) this.director.hid(this.room);
+  }
+
+  // Player toggling the laptop: opening costs stamina, closing is free so it can never trap you.
+  toggleLaptop() {
+    if (this.laptop) return this.setLaptop(false);
+    const cost = TUNING.stamina.laptopCost;
+    if (this.stamina < cost) return ui.caption(TEXT.captions.tooTired, 1.5);
+    this.setLaptop(true);
+    if (this.laptop) {
+      this.stamina -= cost;
+      this.director.hear('laptop', this.room);
+    }
   }
 
   setLaptop(on) {
@@ -176,6 +192,11 @@ export class Night {
     ui.caption(TEXT.captions.approach.replace('{dir}', dir));
   }
 
+  // Tension peaked: some seekers were sent off on a break.
+  onBreather() {
+    ui.caption(TEXT.captions.breather);
+  }
+
   onClosetApproach(a) {
     if (a.room !== this.room || !this.hidden) return;
     audio.play('footsteps', { volume: 0.5 });
@@ -190,14 +211,14 @@ export class Night {
 
   // --- input ---
   press(id) {
-    if (id === 'laptop') this.setLaptop(!this.laptop);
+    if (id === 'laptop') this.toggleLaptop();
     else if (id === 'hide') this.toggleHide();
     else if (id.startsWith('go:')) this.move(id.slice(3));
     else if (id.startsWith('cam')) this.setCam(Number(id.slice(3)));
   }
 
   key(code) {
-    if (code === 'Tab') this.setLaptop(!this.laptop);
+    if (code === 'Tab') this.toggleLaptop();
     else if (code === 'KeyH') this.toggleHide();
     else if (/^Digit[1-9]$/.test(code)) this.setCam(Number(code.slice(5)));
     else if (CAM_KEYS[code]) this.setCam(CAM_KEYS[code]);

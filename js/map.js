@@ -35,8 +35,10 @@ export function drawMap(ctx, n, { x, y, scale, mode }) {
     if (open) ui.hit(`go:${id}`, bx, by, bw, bh);
   }
 
-  const caf = ROOMS.cafeteria.map;
-  ui.text(ctx, '↓ Cafeteria', tx(caf.x + caf.w / 2), ty(caf.y + caf.h / 2), { size: Math.max(10, Math.round(13 * scale)), color: ui.THEME.border, outline: false });
+  for (const r of Object.values(ROOMS)) {
+    if (r.kind !== 'offmap' || !r.map) continue;
+    ui.text(ctx, `↓ ${r.name}`, tx(r.map.x + r.map.w / 2), ty(r.map.y + r.map.h / 2), { size: Math.max(10, Math.round(13 * scale)), color: ui.THEME.border, outline: false });
+  }
   const me = ROOMS[n.room].map;
   ctx.beginPath();
   ctx.arc(tx(me.x + me.w / 2), ty(me.y + me.h - 12), 7 * scale, 0, Math.PI * 2);

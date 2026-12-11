@@ -20,26 +20,48 @@ export const TEXT = {
     closetClose: '[The closet door closes]',
     noiseMove: '[You stumble, out of breath]',
     nearby: 'You hear movement.',
+    breather: '[The footsteps fade into the distance]',
     tooTired: 'Too tired.',
     batteryDead: 'The laptop battery is dead.',
   },
 };
 
 export const TUNING = {
-  hourSeconds: 75,                 // 6 hours of 75 s = 7.5 min per night
+  hourSeconds: 60,                 // 6 hours of 60 s = 6 min per night (a night may override it)
   stamina: {
-    start: 150,                    // also the maximum
+    start: 40,                     // also the maximum
     regen: 6,                      // per second while not moving
-    moveCost: 10,                  // per room change
+    moveCost: 20,                  // per room change: half your stamina
+    laptopCost: 8,                 // opening the laptop: a fifth (closing is free)
     hideCost: 5,                   // entering or leaving the closet
-    windedBelow: 25,               // moving below this is loud
+    windedBelow: 30,               // moving below this is loud: rest ~2 s after a move to move quietly again
   },
   battery: { start: 100, idleDrain: 0.02, openDrain: 0.35 },
   moveTime: 1.5,                   // seconds the player takes to change rooms
   closetApproach: 1.5,             // seconds between a seeker entering and opening the closet
   enterGrace: 2,                   // warning (approaching footsteps) before a seeker steps into your room
   nearby: { chancePerSecond: 0.1, cooldown: 10 }, // movement sound while a seeker is in or next to your room
-  aggressionBumpHours: [2, 4],     // every slot gets +1 aggression at these hours
+  aggressionBumpHours: [2, 4],
+  // Closet checks by suspicion (see js/ai/director.js). Scores are 0-100 per seeker per room.
+  suspicion: {
+    base: 10,                      // % chance to open a closet with nothing suspicious; a night may set closetBase
+    decay: 2,                      // points lost per second
+    instant: 60,                   // at or above this, a seeker in the room opens the closet at once
+    follow: 40,                    // classroom sweepers go to rooms at or above this first
+    habitPerHide: 10,              // +% per time the player hid in that closet tonight...
+    habitMax: 30,                  // ...up to this
+    laptopPerSecond: 6,            // open laptop: seekers one room away gain this per second
+    sounds: {                      // [seekers in the room, seekers one link away]
+      noise: [60, 35],             // stumbling while winded
+      closetDoor: [80, 20],        // getting into or out of a closet
+      laptop: [30, 12],            // opening the laptop
+      step: [0, 12],               // arriving in a room
+    },
+  },
+  // Pressure on the player. Rises per second while a seeker is in (inRoom) or next to (near) your room,
+  // jumps on an entry warning (approach), falls otherwise (decay). At 100 the nearest `sendAway`
+  // seekers that take breaks leave for their break room for `breakStay` seconds; then `cooldown` s of calm.
+  tension: { inRoom: 10, near: 4, approach: 15, decay: 3, sendAway: 2, breakStay: [15, 30], cooldown: 30 },     // every slot gets +1 aggression at these hours
 };
 
 // Default closet position in a classroom image (1280x720 space). It is also the tap area for hiding.
@@ -102,7 +124,7 @@ const outer = { kind: 'class', closet: true, image: OUTER, closetRect: OUTER_CLO
 const hall = { kind: 'hall', image: HALL, spot: HALL_SPOT };
 export const ROOMS = {
   hallW:  { ...hall,  name: 'West hall', short: 'W',   cam: 1,  links: ['W1', 'W2', 'W3', 'innerN', 'innerS', 'cross', 'cafeteria'], map: { x: 952, y: 110, w: 46, h: 388 } },
-  hallE:  { ...hall,  name: 'East hall', short: 'E',   cam: 2,  links: ['E1', 'E2', 'E3', 'innerN', 'innerS', 'cross'], map: { x: 1124, y: 110, w: 46, h: 388 } },
+  hallE:  { ...hall,  name: 'East hall', short: 'E',   cam: 2,  links: ['E1', 'E2', 'E3', 'innerN', 'innerS', 'cross', 'library'], map: { x: 1124, y: 110, w: 46, h: 388 } },
   cross:  { ...hall,  name: 'Cross hall', short: 'Cross',  cam: 3,  links: ['hallW', 'hallE'], map: { x: 1004, y: 282, w: 114, h: 44 } },
   innerN: { ...inner, name: 'Inner north', short: 'North', cam: 4,  links: ['hallW', 'hallE'], map: { x: 1006, y: 150, w: 110, h: 96 } },
   innerS: { ...inner, name: 'Inner south', short: 'South', cam: 5,  links: ['hallW', 'hallE'], map: { x: 1006, y: 362, w: 110, h: 96 } },
@@ -113,6 +135,7 @@ export const ROOMS = {
   E2:     { ...outer, name: 'Class E2', short: 'E2',    cam: 10, links: ['hallE'], map: { x: 1178, y: 264, w: 66, h: 80 } },
   E3:     { ...outer, name: 'Class E3', short: 'E3',    cam: 11, links: ['hallE'], map: { x: 1178, y: 398, w: 66, h: 80 } },
   cafeteria: { name: 'Cafeteria', cam: null, kind: 'offmap', noPlayer: true, links: ['hallW'], map: { x: 940, y: 512, w: 70, h: 30 } },
+  library:   { name: 'Library',   cam: null, kind: 'offmap', noPlayer: true, links: ['hallE'], map: { x: 1112, y: 512, w: 70, h: 30 } },
 };
 
 export const PLAYER_START = 'innerN';
@@ -121,7 +144,11 @@ export const PLAYER_START = 'innerN';
 // name: shown on the game-over screen. color: placeholder color. start: start room.
 // behavior: module in js/ai/behaviors/. moveInterval: seconds between move rolls.
 // hallFactor: move interval multiplier in halls. roomTime: seconds spent searching a target room.
-// checksClosets / closetTime: whether and how long it checks a closet. S never does; N, Y and M do.
+// checksClosets / closetTime: whether and how long it checks a closet. S never does; N, Y and M do, when suspicious.
+// closetBias (optional): added to the % chance of opening a closet (TUNING.suspicion).
+// breakRoom / breakChance / breakStay: sometimes leaves for breakRoom for breakStay [min, max] s; chance per pick.
+// breakWith / breakJoinChance: may come along when slot breakWith goes on a break. No breakRoom: never leaves.
+// Only seekers with a breakRoom can be sent away by TUNING.tension.
 // closetApproach (optional): seconds from entering to opening the closet; default TUNING.closetApproach.
 // sprites: shown on cameras, picked by what the seeker is doing (any missing one falls back to `moving`):
 //   moving      - walking between rooms, and the first half of a stay
@@ -143,8 +170,9 @@ export const SLOTS = {
     leavingTime: 2,
     checksClosets: false,
     closetTime: 3,                 // unused while checksClosets is false
-    cafeteriaChance: 0.15,         // per visit to a hall
-    cafeteriaStay: [40, 80],       // seconds, min and max
+    breakRoom: 'cafeteria',
+    breakChance: 0.15,             // per visit to a hall
+    breakStay: [40, 80],           // seconds, min and max
     sprites: {
       moving: './assets/img/Sneutral.webp',
       staying: './assets/img/Ssad.webp',
@@ -167,6 +195,11 @@ export const SLOTS = {
     leavingTime: 2,
     checksClosets: true,
     closetTime: 3,                 // opens the closet 1.5 s after entering, keeps it open 3 s
+    breakRoom: 'library',          // goes alone, or along with Y
+    breakChance: 0.04,             // per room picked
+    breakStay: [30, 50],
+    breakWith: 'Y',
+    breakJoinChance: 0.5,
     sprites: {
       moving: './assets/img/Nneutral.webp',
       staying: './assets/img/Nsad.webp',
@@ -189,6 +222,9 @@ export const SLOTS = {
     leavingTime: 2,
     checksClosets: true,
     closetTime: 7,                 // opens the closet 1.5 s after entering, keeps it open 7 s
+    breakRoom: 'library',
+    breakChance: 0.08,             // per room picked
+    breakStay: [35, 60],
     sprites: {
       moving: './assets/img/Yneutral.webp',
       staying: './assets/img/Ysad.webp',
@@ -212,6 +248,7 @@ export const SLOTS = {
     checksClosets: true,
     closetApproach: 0.5,           // overrides TUNING.closetApproach: straight to the closet
     closetTime: 2,
+    closetBias: 10,                // more likely to open closets; no breakRoom, so M never leaves
     sprites: {
       moving: './assets/img/Mneutral.webp',
       staying: './assets/img/Msad.webp',
@@ -226,31 +263,38 @@ export const SLOTS = {
 };
 
 // aggression: 0-20 per slot (0 = never moves). startDelay: seconds before a slot starts moving.
+// hourSeconds (optional): length of one in-game hour for this night; default TUNING.hourSeconds.
+// closetBase (optional): % chance a seeker opens a closet with nothing suspicious; default TUNING.suspicion.base.
 // intro: {S}, {N}, {Y}, {M} are replaced by the character's name (players can rename them in Options).
 export const NIGHTS = [
   {
     aggression: { S: 6 },
+    hourSeconds: 40,               // 4 min first night
     startDelay: { S: 10 },
     intro: 'Stay hidden until 6 AM.\nWatch the cameras, keep moving, and hide in a closet when someone comes close.',
   },
   {
     aggression: { S: 7, N: 5 },
     startDelay: { S: 10, N: 30 },
-    intro: '{N} is joining the search.\n{N} checks every classroom, closets included. Don\'t be in one when {N} opens it.',
+    closetBase: 10,
+    intro: '{N} is joining the search.\n{N} checks every classroom, and opens the closet when something seems off: noise, a closet door, a laptop glowing nearby.',
   },
   {
     aggression: { S: 8, N: 7, Y: 5 },
     startDelay: { S: 10, N: 30, Y: 50 },
+    closetBase: 12,
     intro: '{Y} is joining the search.\n{Y} checks classrooms and closets like {N}, but stays much longer. Plan around the rooms {Y} is in.',
   },
   {
-    aggression: { S: 9, N: 8, Y: 7, M: 6 },
+    aggression: { S: 8, N: 6, Y: 5, M: 4 },
     startDelay: { S: 10, N: 30, Y: 50, M: 70 },
-    intro: '{M} is joining the search.\n{M} goes straight for the closets and opens them fast, but is slow in the halls. Watch where {M} is.',
+    closetBase: 15,
+    intro: '{M} is joining the search.\n{M} opens closets more often and fast, is slow in the halls, and never takes a break. Watch where {M} is.',
   },
   {
-    aggression: { S: 11, N: 10, Y: 9, M: 8 },
+    aggression: { S: 9, N: 8, Y: 7, M: 6 },
     startDelay: { S: 5, N: 20, Y: 35, M: 50 },
+    closetBase: 20,
     intro: 'They know you\'re here.\nEveryone moves faster tonight.',
   },
 ];
