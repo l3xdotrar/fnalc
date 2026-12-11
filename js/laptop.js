@@ -1,6 +1,6 @@
 // Laptop: camera feed, static, H map. Tapping the map switches cameras; MOVE HERE walks to a linked room.
 import { ROOMS } from './content.js';
-import { drawRoomBg, drawSeeker } from './room.js';
+import { drawRoomBg, drawSeeker, drawItem } from './room.js';
 import { drawMap } from './map.js';
 import * as ui from './ui.js';
 
@@ -21,6 +21,7 @@ export function drawLaptop(ctx, n) {
   ctx.translate(FEED.x, FEED.y);
   ctx.scale(FEED.w / W, FEED.h / H);
   drawRoomBg(ctx, cam);
+  if (n.items[cam.id]) drawItem(ctx, n.items[cam.id]);
   const here = n.director.at(cam.id);
   here.forEach((a, i) => drawSeeker(ctx, a, cam.spot, i - (here.length - 1) / 2));
   ctx.fillStyle = 'rgba(30,70,55,.18)';

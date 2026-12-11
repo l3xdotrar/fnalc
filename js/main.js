@@ -239,6 +239,7 @@ const nightState = {
     this.night = new Night(n, NIGHTS[n - 1], {
       onCaught: id => go(jumpscare, id, n),
       onWin: () => go(win, n),
+      onLose: (got, need) => go(gameover, null, n, { got, need }),
     });
     window.fnalc.night = this.night;
   },
@@ -279,16 +280,19 @@ const jumpscare = {
 };
 
 const gameover = {
-  enter(id, n) {
+  enter(id, n, pages) {
     this.id = id;
     this.n = n;
+    this.pages = pages; // set when the night ended without every page
     this.music = audio.loop('gameOver');
   },
   exit() { this.music.stop(); },
   draw(ctx) {
     ui.darkBg(ctx);
     ui.heading(ctx, 'GAME OVER', W / 2, 230, { size: 60, outline: '#9b1035' });
-    ui.text(ctx, TEXT.found.replace('{name}', save.slotName(this.id)), W / 2, 310, { size: 24 });
+    const why = this.pages ? TEXT.pagesMissing.replace('{got}', this.pages.got).replace('{need}', this.pages.need)
+      : TEXT.found.replace('{name}', save.slotName(this.id));
+    ui.text(ctx, why, W / 2, 310, { size: 24 });
     ui.button(ctx, 'retry', W / 2 - 160, 400, 320, 52, `Retry Night ${this.n}`, { style: 'nav' });
     ui.button(ctx, 'title', W / 2 - 160, 470, 320, 52, 'Title Screen', { style: 'nav' });
   },

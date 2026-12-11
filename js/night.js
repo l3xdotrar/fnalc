@@ -1,4 +1,5 @@
-// One night of hide and seek: clock, stamina, battery, moving, hiding, laptop, and the director.
+// One night of hide and seek: clock, stamina, battery, moving, hiding, laptop, pick-ups (pages, snack,
+// charger), staying too long in one room, and the director.
 import { TUNING, ROOMS, TEXT, PLAYER_START } from './content.js';
 import { Director } from './ai/director.js';
 import * as audio from './audio.js';
@@ -9,6 +10,8 @@ import { drawLaptop } from './laptop.js';
 const { W, H } = ui;
 const HOURS = ['12 AM', '1 AM', '2 AM', '3 AM', '4 AM', '5 AM'];
 const CAM_KEYS = { Digit0: 10, Minus: 11 };
+const pick = list => list[Math.floor(Math.random() * list.length)];
+const shuffled = list => list.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
 
 // Compass direction and stereo side of room `to` as heard from room `from`, from their map positions.
 function direction(from, to) {
@@ -38,6 +41,14 @@ export class Night {
     this.amb = audio.loop('ambience');
     this.closetLoop = null;  // sound loop while hidden in a closet
     this.nearbyCooldown = 0;
+    this.linger = 0;         // seconds in the current room (TUNING.stale)
+    this.boost = 0;          // seconds of free, silent moves left (snack)
+    this.pagesNeed = cfg.pages ?? 0;
+    this.pagesGot = 0;
+    this.items = {};         // room -> 'page' | 'snack' | 'charger'
+    const classes = Object.keys(ROOMS).filter(id => ROOMS[id].kind === 'class' && id !== PLAYER_START);
+    for (const r of shuffled(classes).slice(0, this.pagesNeed)) this.items[r] = 'page';
+    this.restock();
     this.director.emit('onNightStart');
   }
 
@@ -80,8 +91,12 @@ export class Night {
     const h = Math.floor(this.t / this.hourSeconds);
     if (h !== this.hour) {
       this.hour = h;
-      if (h >= 6) { this.end(); return this.hooks.onWin(); }
+      if (h >= 6) {
+        this.end();
+        return this.pagesGot >= this.pagesNeed ? this.hooks.onWin() : this.hooks.onLose(this.pagesGot, this.pagesNeed);
+      }
       if (TUNING.aggressionBumpHours.includes(h)) this.director.bump();
+      this.restock();
     }
 
     if (this.transit) {
@@ -89,10 +104,14 @@ export class Night {
       if (this.transit.t >= TUNING.moveTime) {
         this.room = this.transit.to;
         this.transit = null;
-        this.director.hear('step', this.room);
+        this.linger = 0;
+        this.take();
         this.director.emit('onPlayerMove', this.room);
       }
     }
+
+    this.boost = Math.max(0, this.boost - dt);
+    if (!this.transit) this.stay(dt);
 
     const s = TUNING.stamina;
     if (!this.transit) this.stamina = Math.min(s.start, this.stamina + s.regen * dt);
@@ -113,6 +132,46 @@ export class Night {
 
   update(dt) { this.disrupt -= dt; }
 
+  // Staying put: after TUNING.stale.grace seconds, seekers grow suspicious of this room.
+  stay(dt) {
+    const S = TUNING.stale;
+    this.linger += dt;
+    if (this.linger < S.grace) return;
+    if (this.linger - dt < S.grace) ui.caption(TEXT.captions.stale);
+    this.director.stale(this.room, (this.hidden ? S.hiddenPerSecond : S.perSecond) * dt, S.cap);
+  }
+
+  // One snack and one charger out at a time, in rooms without an item and away from the player.
+  restock() {
+    const free = Object.keys(ROOMS).filter(id => !ROOMS[id].noPlayer && id !== this.room && !this.items[id]);
+    for (const kind of ['snack', 'charger']) {
+      if (Object.values(this.items).includes(kind) || !free.length) continue;
+      const r = pick(free);
+      this.items[r] = kind;
+      free.splice(free.indexOf(r), 1);
+    }
+  }
+
+  // Pick up whatever lies in the player's room.
+  take() {
+    const kind = this.items[this.room];
+    if (!kind) return;
+    delete this.items[this.room];
+    audio.play('pickup');
+    const c = TEXT.captions, U = TUNING.supplies;
+    if (kind === 'page') {
+      this.pagesGot++;
+      ui.caption(this.pagesGot >= this.pagesNeed ? c.allPages : c.page.replace('{got}', this.pagesGot).replace('{need}', this.pagesNeed));
+    } else if (kind === 'snack') {
+      this.boost = U.snack.boost;
+      this.stamina = TUNING.stamina.start;
+      ui.caption(c.snack);
+    } else {
+      this.battery = Math.min(TUNING.battery.start, this.battery + U.charger.battery);
+      ui.caption(c.charger);
+    }
+  }
+
   makeNoise(sound, text) {
     audio.play(sound);
     ui.caption(text);
@@ -124,9 +183,10 @@ export class Night {
     const r = ROOMS[this.room];
     if (this.ended || this.transit || this.hidden || !r.links.includes(to) || ROOMS[to].noPlayer) return;
     const s = TUNING.stamina;
-    if (this.stamina < s.moveCost) return ui.caption(TEXT.captions.tooTired, 1.5);
-    const winded = this.stamina < s.windedBelow;
-    this.stamina -= s.moveCost;
+    const cost = this.boost > 0 ? 0 : s.moveCost;
+    if (this.stamina < cost) return ui.caption(TEXT.captions.tooTired, 1.5);
+    const winded = this.boost <= 0 && this.stamina < s.windedBelow; // only a winded move makes noise
+    this.stamina -= cost;
     this.setLaptop(false);
     this.transit = { to, t: 0 };
     audio.play('playerStep');
@@ -242,10 +302,12 @@ export class Night {
     const s = TUNING.stamina;
     const color = this.stamina < s.windedBelow ? '#ffaa55' : ui.THEME.pinkHover;
     const label = this.stamina < s.windedBelow ? 'WINDED' : 'STAMINA';
-    ui.bar(ctx, 20, 20, 240, 14, this.stamina / s.start, color, label);
+    if (this.boost > 0) ui.bar(ctx, 20, 20, 240, 14, this.boost / TUNING.supplies.snack.boost, '#ffe27a', 'SECOND WIND');
+    else ui.bar(ctx, 20, 20, 240, 14, this.stamina / s.start, color, label);
     ui.bar(ctx, 20, 52, 240, 14, this.battery / TUNING.battery.start, this.battery < 20 ? '#ffaa55' : '#99dd99', 'BATTERY');
     ui.heading(ctx, HOURS[Math.min(this.hour, 5)], W - 24, 36, { size: 36, align: 'right', ow: 3 });
-    ui.heading(ctx, `Night ${this.n}`, W - 24, 70, { size: 18, align: 'right', ow: 3, shadow: 0 });
+    const pages = this.pagesNeed ? `  ·  Pages ${this.pagesGot}/${this.pagesNeed}` : '';
+    ui.heading(ctx, `Night ${this.n}${pages}`, W - 24, 70, { size: 18, align: 'right', ow: 3, shadow: 0 });
     if (!this.laptop) ui.heading(ctx, ROOMS[this.room].name + (this.hidden ? ' · in the closet' : ''), W / 2, 36, { size: 26, ow: 3 });
 
     if (!this.transit) {

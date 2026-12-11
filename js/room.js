@@ -85,6 +85,68 @@ export function drawRoomBg(ctx, r) {
   ui.text(ctx, r.name.toUpperCase(), W / 2, 200, { size: 64, weight: 'bold', color: 'rgba(255,255,255,.08)' });
 }
 
+// A pick-up lying on the floor, as seen on a camera (IMAGES.page / snack / charger, else a placeholder).
+const ITEM_SPOT = { x: 300, y: 640 };
+export function drawItem(ctx, kind) {
+  const { x, y } = ITEM_SPOT, im = img(IMAGES[kind]);
+  if (im) {
+    const h = 70, w = im.width * h / im.height;
+    return ctx.drawImage(im, x - w / 2, y - h, w, h);
+  }
+  ctx.save();
+  ctx.translate(x, y - 35);
+  if (kind === 'page') {
+    ctx.rotate(-0.2);
+    ctx.fillStyle = '#f4efe2';
+    ctx.fillRect(-26, -34, 52, 68);
+    ctx.fillStyle = '#8a8070';
+    for (let ly = -22; ly < 28; ly += 9) ctx.fillRect(-18, ly, 36, 2);
+  } else if (kind === 'snack') {
+    // Cupcake: striped paper cup, pink frosting, a cherry.
+    ctx.fillStyle = '#e8d2a8';
+    ctx.beginPath(); ctx.moveTo(-24, 0); ctx.lineTo(24, 0); ctx.lineTo(17, 34); ctx.lineTo(-17, 34); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#b89868';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = -3; i <= 3; i++) { ctx.moveTo(i * 7, 2); ctx.lineTo(i * 5, 32); }
+    ctx.stroke();
+    ctx.fillStyle = '#ff8fc0';
+    ctx.beginPath();
+    ctx.arc(-14, -4, 13, 0, Math.PI * 2); ctx.arc(14, -4, 13, 0, Math.PI * 2); ctx.arc(0, -14, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffc6de';
+    ctx.beginPath(); ctx.arc(-5, -20, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#d81b3c';
+    ctx.beginPath(); ctx.arc(2, -32, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#5a3a1a';
+    ctx.beginPath(); ctx.moveTo(3, -38); ctx.quadraticCurveTo(6, -46, 12, -46); ctx.stroke();
+  } else {
+    // Laptop charger: power brick with a green light, a cable curling off to a plug.
+    ctx.strokeStyle = '#1a1a1a';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(-30, 12); ctx.bezierCurveTo(-60, 20, -50, 40, -20, 34); ctx.bezierCurveTo(10, 28, 30, 40, 48, 30); ctx.stroke();
+    ctx.fillStyle = '#d8d8d8';
+    ctx.fillRect(48, 25, 6, 10);
+    ctx.fillStyle = '#2b2b2b';
+    ctx.fillRect(44, 22, 6, 16);
+    const g = ctx.createLinearGradient(0, -16, 0, 16);
+    g.addColorStop(0, '#4a4a4a'); g.addColorStop(1, '#1e1e1e');
+    ctx.fillStyle = g;
+    ui.rr(ctx, -30, -16, 60, 32, 6);
+    ctx.fill();
+    ctx.strokeStyle = '#666';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#66ff88';
+    ctx.beginPath(); ctx.arc(20, -6, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#888';
+    ctx.font = 'bold 9px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('19V', -6, 4);
+  }
+  ctx.restore();
+}
+
 function slatsPlaceholder(ctx) {
   ctx.fillStyle = 'rgba(6,5,9,.94)';
   for (let x = 0; x < W; x += 64) ctx.fillRect(x + 32, 0, 32, H); // half bars, half gaps, so the room shows through

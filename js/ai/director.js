@@ -157,7 +157,9 @@ export class Director {
   closetOdds(a, room) {
     const S = TUNING.suspicion;
     const habit = Math.min(S.habitMax, (this.hides[room] ?? 0) * S.habitPerHide);
-    return Math.max(0, Math.min(100, this.closetBase + (a.slot.closetBias ?? 0) + (a.sus[room] ?? 0) + habit));
+    const n = this.night, fresh = room === n.room && n.linger < TUNING.stale.grace; // moved here recently
+    const base = this.closetBase * (fresh ? TUNING.stale.freshFactor : 1);
+    return Math.max(0, Math.min(100, base + (a.slot.closetBias ?? 0) + (a.sus[room] ?? 0) + habit));
   }
 
   // Walk over to the closet and open it `closetApproach` seconds from now.
@@ -205,10 +207,15 @@ export class Director {
     }
   }
 
-  // A player sound from TUNING.suspicion.sounds (noise, closetDoor, laptop, step) in `room`.
+  // A player sound from TUNING.suspicion.sounds (noise, closetDoor, laptop) in `room`.
   hear(kind, room) {
     const [here, far] = TUNING.suspicion.sounds[kind];
     this.alert(room, here, far);
+  }
+
+  // The player has stayed in `room` too long: every seeker, wherever it is, grows suspicious of it.
+  stale(room, v, cap) {
+    for (const a of this.active()) a.sus[room] = Math.max(a.sus[room] ?? 0, Math.min(cap, (a.sus[room] ?? 0) + v));
   }
 
   // The player hid in the closet of `room`: seekers learn favorite hiding spots.

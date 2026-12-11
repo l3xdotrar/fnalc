@@ -29,8 +29,11 @@ Open <http://localhost:8123>. To test a whole night quickly, open <http://localh
 
 ## How to play
 
+- **Goal:** find the missing pages (2 on Nights 1–2, 3 on Nights 3–5) and stay hidden until 6 AM. Walk into a room to pick up what lies there. The cameras show where pages are. At 6 AM without every page, you lose the night.
 - **Stamina:** You have 40. Changing rooms costs 20, opening the laptop costs 8 (closing is free), entering or leaving a closet costs 5. It refills at 6 per second while you aren't moving.
-- **Winded:** below 30 stamina, moving is loud. Anyone in your room or next to it hears it and comes to search.
+- **Winded:** below 30 stamina, moving is loud. Anyone in your room or next to it hears it and comes to search. With 30 or more, moving is silent.
+- **Supplies:** one snack and one laptop charger are out at a time, in random rooms; new ones appear each hour. A snack gives a second wind: for 25 s moving costs nothing and is always silent. A charger adds 50 battery.
+- **Don't stay put:** after 45 s in one room you're warned, and every seeker slowly grows suspicious of it, faster while you hide there. Rooms you entered less than 45 s ago are safer: closets there are checked half as often.
 - **You're found when:**
   - a seeker comes into your room while you're in the open, or you walk into theirs
   - a seeker comes into your room while your laptop is open: the screen glows
@@ -38,7 +41,6 @@ Open <http://localhost:8123>. To test a whole night quickly, open <http://localh
 - **Suspicion:** N, Y and M open a closet only sometimes. Each one remembers what it heard, room by room, and forgets slowly. They get more suspicious when you:
   - stumble while winded, or get in or out of a closet near them
   - open the laptop near them, or leave it open while they're next door
-  - walk into a room next to them
   - keep hiding in the same closet
 
   M is more likely to check than the others. Seekers that meet share what they suspect.
@@ -78,6 +80,7 @@ Paths are case-sensitive on GitHub Pages: `Hall.webp` and `hall.webp` are differ
 | `ROOMS.<room>.image` | 1280×720 | Room background, **without characters**. Used both for your view of the room and for its camera. Rooms: `hallW`, `hallE`, `cross`, `innerN`, `innerS`, `W1`–`W3`, `E1`–`E3`. Classrooms can share one image |
 | `IMAGES.closet` | 1280×720, transparent | View from inside the closet: dark slats, transparent gaps where the room shows through |
 | `IMAGES.title` | 1280×720 | Title screen background |
+| `IMAGES.page`, `IMAGES.snack`, `IMAGES.charger` | Any size, transparent | Pick-ups lying on the floor, seen on cameras (drawn about 70 px tall) |
 | `SLOTS.<id>.sprites.moving` | Any size, transparent | Shown on cameras while walking, and for the first half of a stay |
 | `SLOTS.<id>.sprites.staying` | Same | From halfway through a stay |
 | `SLOTS.<id>.sprites.leaving` | Same | The last second before leaving |
@@ -108,6 +111,7 @@ Paths are case-sensitive on GitHub Pages: `Hall.webp` and `hall.webp` are differ
 | `AUDIO.gasp` | A winded move |
 | `AUDIO.laptopOpen`, `AUDIO.laptopClose`, `AUDIO.camSwitch`, `AUDIO.batteryDead` | Laptop |
 | `AUDIO.chime` | 6 AM |
+| `AUDIO.pickup` | You pick up a page, snack or charger |
 | `AUDIO.jumpscare` | Default jumpscare sound |
 | `SLOTS.<id>.sounds.jumpscare` | Per-character jumpscare. Overrides the default |
 
@@ -153,6 +157,7 @@ assets/
 - `NIGHTS`: each slot's aggression (0–20) and start delay.
 - `SLOTS.<id>`: move interval, hall speed, search time, closet checks (`closetBias`), breaks (`breakRoom`, `breakChance`, `breakStay`, `breakWith`).
 - `TUNING.suspicion` and `TUNING.tension`: how suspicion builds and fades, and when seekers are sent away. A night's `closetBase` sets the base chance to open a closet.
+- `TUNING.stale`: when staying in one room starts to draw seekers, and how much safer a fresh room is. `TUNING.supplies`: snack and charger strength. A night's `pages` sets how many pages it hides.
 
 ## Testing a night
 
