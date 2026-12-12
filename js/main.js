@@ -175,6 +175,7 @@ const title = {
     this.save = save.load();
   },
   exit(next) { if (next !== options) menuMusic(false); },
+  continueNight() { return Math.min(this.save.night, NIGHTS.length); }, // after the last night, offer it again
   draw(ctx) {
     const bg = img(IMAGES.title);
     if (bg) {
@@ -194,8 +195,8 @@ const title = {
     const nav = { style: 'nav', align: 'left', size: 32 };
     ui.button(ctx, 'new', 80, 300, 300, 48, 'New Game', nav);
     let y = 356;
-    const c = this.save.night;
-    if (c > 1 && c <= NIGHTS.length) { ui.button(ctx, 'continue', 80, y, 300, 48, `Continue: Night ${c}`, nav); y += 56; }
+    const c = this.continueNight();
+    if (c > 1) { ui.button(ctx, 'continue', 80, y, 300, 48, `Continue: Night ${c}`, nav); y += 56; }
     ui.button(ctx, 'options', 80, y, 300, 48, 'Options', nav); y += 56;
     if (showFullscreenButton()) ui.button(ctx, 'fullscreen', 80, y, 300, 48, fsElement() ? 'Exit Fullscreen' : 'Fullscreen', nav);
     if (TESTING.nightSelect) {
@@ -208,7 +209,7 @@ const title = {
   },
   press(id) {
     if (id === 'new') go(intro, 1);
-    else if (id === 'continue') go(intro, this.save.night);
+    else if (id === 'continue') go(intro, this.continueNight());
     else if (id === 'fullscreen') toggleFullscreen();
     else if (id === 'options') go(options);
     else if (id.startsWith('night:')) go(intro, Number(id.slice(6)));
@@ -217,7 +218,7 @@ const title = {
 
 const intro = {
   enter(n) { this.n = n; this.t = 0; ui.clearCaptions(); },
-  update(dt) { this.t += dt; if (this.t > 5) this.start(); },
+  update(dt) { this.t += dt; }, // waits for a tap: players read at their own speed
   start() { go(nightState, this.n); },
   draw(ctx) {
     ui.darkBg(ctx);
@@ -228,37 +229,72 @@ const intro = {
     ctx.globalAlpha = 1;
     if (this.t > 0.8) {
       ui.button(ctx, 'skip', 0, 0, W, H, '', { invisible: true });
-      ui.text(ctx, 'Tap to skip', W / 2, 680, { size: 14, color: '#666' });
+      ui.text(ctx, 'Click or tap to begin', W / 2, 640, { size: 22, color: ui.THEME.border });
     }
   },
   press(id) { if (id === 'skip') this.start(); },
+  key(code) { if (this.t > 0.8 && (code === 'Space' || code === 'Enter')) this.start(); },
 };
 
 const nightState = {
   enter(n) {
+    this.paused = false;
     this.night = new Night(n, NIGHTS[n - 1], {
-      onCaught: id => go(jumpscare, id, n),
+      onCaught: (id, why) => go(jumpscare, id, n, why),
       onWin: () => go(win, n),
       onLose: (got, need) => go(gameover, null, n, { got, need }),
     });
     window.fnalc.night = this.night;
   },
-  exit() { this.night.end(); },
-  tick(dt) { this.night.tick(dt); },
-  update(dt) { this.night.update(dt); },
-  draw(ctx) { this.night.draw(ctx); },
-  press(id) { this.night.press(id); },
-  key(c) { this.night.key(c); },
+  exit() { this.night.end(); if (this.paused) this.resume(); },
+  pause() { this.paused = true; audio.hold(); },
+  resume() { this.paused = false; audio.release(); },
+  tick(dt) {
+    if (portrait.matches && !this.paused) this.pause(); // the "turn your device" screen covers the game
+    if (!this.paused) this.night.tick(dt);
+  },
+  update(dt) { if (!this.paused) this.night.update(dt); },
+  draw(ctx) {
+    this.night.draw(ctx);
+    if (!this.paused) return;
+    ui.clearHits(); // nothing under the pause screen can be pressed
+    ctx.fillStyle = 'rgba(10,4,9,.85)';
+    ctx.fillRect(0, 0, W, H);
+    ui.heading(ctx, 'Paused', W / 2, 250, { size: 60 });
+    ui.button(ctx, 'resume', W / 2 - 160, 340, 320, 52, 'Resume', { style: 'nav' });
+    ui.button(ctx, 'title', W / 2 - 160, 410, 320, 52, 'Title Screen', { style: 'nav' });
+    ui.text(ctx, 'Leaving ends this night. You will start it again from 12 AM.', W / 2, 490, { size: 16, color: '#bbb' });
+  },
+  press(id) {
+    if (id === 'pause') this.pause();
+    else if (id === 'resume') this.resume();
+    else if (id === 'title') go(title);
+    else this.night.press(id);
+  },
+  key(c) {
+    if (c === 'Escape') { if (this.paused) this.resume(); else this.pause(); }
+    else if (!this.paused) this.night.key(c);
+  },
 };
+const portrait = matchMedia('(orientation: portrait) and (pointer: coarse)'); // same as #rotate in style.css
+
+// A hidden tab goes silent, and a night in progress waits on the pause screen.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (state === nightState && !nightState.paused) nightState.pause();
+    audio.hold();
+  } else if (!(state === nightState && nightState.paused)) audio.release();
+});
 
 const jumpscare = {
-  enter(id, n) {
+  enter(id, n, why) {
     this.id = id;
     this.n = n;
+    this.why = why;
     this.t = 0;
     audio.play('jumpscare', { path: SLOTS[id].sounds?.jumpscare });
   },
-  update(dt) { this.t += dt; if (this.t > 1.3) go(gameover, this.id, this.n); },
+  update(dt) { this.t += dt; if (this.t > 1.3) go(gameover, this.id, this.n, null, this.why); },
   draw(ctx) {
     const k = this.t / 1.3, slot = SLOTS[this.id];
     const shake = (1 - k) * 24;
@@ -280,9 +316,10 @@ const jumpscare = {
 };
 
 const gameover = {
-  enter(id, n, pages) {
+  enter(id, n, pages, why) {
     this.id = id;
     this.n = n;
+    this.why = why;     // key of TEXT.why
     this.pages = pages; // set when the night ended without every page
     this.music = audio.loop('gameOver');
   },
@@ -290,9 +327,10 @@ const gameover = {
   draw(ctx) {
     ui.darkBg(ctx);
     ui.heading(ctx, 'GAME OVER', W / 2, 230, { size: 60, outline: '#9b1035' });
-    const why = this.pages ? TEXT.pagesMissing.replace('{got}', this.pages.got).replace('{need}', this.pages.need)
+    const line = this.pages ? TEXT.pagesMissing.replace('{got}', this.pages.got).replace('{need}', this.pages.need)
       : TEXT.found.replace('{name}', save.slotName(this.id));
-    ui.text(ctx, why, W / 2, 310, { size: 24 });
+    ui.text(ctx, line, W / 2, 300, { size: 24 });
+    if (this.why) ui.text(ctx, TEXT.why[this.why].replace('{name}', save.slotName(this.id)), W / 2, 338, { size: 18, color: ui.THEME.border });
     ui.button(ctx, 'retry', W / 2 - 160, 400, 320, 52, `Retry Night ${this.n}`, { style: 'nav' });
     ui.button(ctx, 'title', W / 2 - 160, 470, 320, 52, 'Title Screen', { style: 'nav' });
   },

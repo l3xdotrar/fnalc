@@ -85,7 +85,7 @@ export function drawRoomBg(ctx, r) {
   ui.text(ctx, r.name.toUpperCase(), W / 2, 200, { size: 64, weight: 'bold', color: 'rgba(255,255,255,.08)' });
 }
 
-// A pick-up lying on the floor, as seen on a camera (IMAGES.page / snack / charger, else a placeholder).
+// A pick-up lying on the floor, as seen on a camera (IMAGES.page / snack, else a placeholder).
 const ITEM_SPOT = { x: 300, y: 640 };
 export function drawItem(ctx, kind) {
   const { x, y } = ITEM_SPOT, im = img(IMAGES[kind]);
@@ -101,7 +101,7 @@ export function drawItem(ctx, kind) {
     ctx.fillRect(-26, -34, 52, 68);
     ctx.fillStyle = '#8a8070';
     for (let ly = -22; ly < 28; ly += 9) ctx.fillRect(-18, ly, 36, 2);
-  } else if (kind === 'snack') {
+  } else {
     // Cupcake: striped paper cup, pink frosting, a cherry.
     ctx.fillStyle = '#e8d2a8';
     ctx.beginPath(); ctx.moveTo(-24, 0); ctx.lineTo(24, 0); ctx.lineTo(17, 34); ctx.lineTo(-17, 34); ctx.closePath(); ctx.fill();
@@ -120,29 +120,6 @@ export function drawItem(ctx, kind) {
     ctx.beginPath(); ctx.arc(2, -32, 7, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#5a3a1a';
     ctx.beginPath(); ctx.moveTo(3, -38); ctx.quadraticCurveTo(6, -46, 12, -46); ctx.stroke();
-  } else {
-    // Laptop charger: power brick with a green light, a cable curling off to a plug.
-    ctx.strokeStyle = '#1a1a1a';
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(-30, 12); ctx.bezierCurveTo(-60, 20, -50, 40, -20, 34); ctx.bezierCurveTo(10, 28, 30, 40, 48, 30); ctx.stroke();
-    ctx.fillStyle = '#d8d8d8';
-    ctx.fillRect(48, 25, 6, 10);
-    ctx.fillStyle = '#2b2b2b';
-    ctx.fillRect(44, 22, 6, 16);
-    const g = ctx.createLinearGradient(0, -16, 0, 16);
-    g.addColorStop(0, '#4a4a4a'); g.addColorStop(1, '#1e1e1e');
-    ctx.fillStyle = g;
-    ui.rr(ctx, -30, -16, 60, 32, 6);
-    ctx.fill();
-    ctx.strokeStyle = '#666';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.fillStyle = '#66ff88';
-    ctx.beginPath(); ctx.arc(20, -6, 3, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#888';
-    ctx.font = 'bold 9px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('19V', -6, 4);
   }
   ctx.restore();
 }

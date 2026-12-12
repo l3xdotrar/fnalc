@@ -1,5 +1,5 @@
-// One night of hide and seek: clock, stamina, battery, moving, hiding, laptop, pick-ups (pages, snack,
-// charger), staying too long in one room, and the director.
+// One night of hide and seek: clock, stamina, battery, moving, hiding, laptop, pick-ups (pages,
+// snacks), staying too long in one room, and the director.
 import { TUNING, ROOMS, TEXT, PLAYER_START } from './content.js';
 import { Director } from './ai/director.js';
 import * as audio from './audio.js';
@@ -11,7 +11,6 @@ const { W, H } = ui;
 const HOURS = ['12 AM', '1 AM', '2 AM', '3 AM', '4 AM', '5 AM'];
 const CAM_KEYS = { Digit0: 10, Minus: 11 };
 const pick = list => list[Math.floor(Math.random() * list.length)];
-const shuffled = list => list.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
 
 // Compass direction and stereo side of room `to` as heard from room `from`, from their map positions.
 function direction(from, to) {
@@ -45,17 +44,18 @@ export class Night {
     this.boost = 0;          // seconds of free, silent moves left (snack)
     this.pagesNeed = cfg.pages ?? 0;
     this.pagesGot = 0;
-    this.items = {};         // room -> 'page' | 'snack' | 'charger'
-    const classes = Object.keys(ROOMS).filter(id => ROOMS[id].kind === 'class' && id !== PLAYER_START);
-    for (const r of shuffled(classes).slice(0, this.pagesNeed)) this.items[r] = 'page';
+    this.items = {};         // room -> 'page' | 'snack'
+    this.pagesOut = 0;       // pages placed so far
+    this.releasePages();
     this.restock();
     this.director.emit('onNightStart');
   }
 
-  caught(a) {
+  // `why`: a key of TEXT.why, shown on the game-over screen.
+  caught(a, why) {
     if (this.ended) return;
     this.end();
-    this.hooks.onCaught(a.id);
+    this.hooks.onCaught(a.id, why);
   }
 
   end() {
@@ -96,6 +96,7 @@ export class Night {
         return this.pagesGot >= this.pagesNeed ? this.hooks.onWin() : this.hooks.onLose(this.pagesGot, this.pagesNeed);
       }
       if (TUNING.aggressionBumpHours.includes(h)) this.director.bump();
+      if (this.releasePages()) ui.caption(TEXT.captions.newPage, 6);
       this.restock();
     }
 
@@ -132,24 +133,35 @@ export class Night {
 
   update(dt) { this.disrupt -= dt; }
 
-  // Staying put: after TUNING.stale.grace seconds, seekers grow suspicious of this room.
+  // Staying put: after TUNING.stale.grace seconds, seekers grow suspicious of this room. That waits while
+  // a seeker stands behind every way out, so the player can always act on the warning.
   stay(dt) {
-    const S = TUNING.stale;
+    const S = TUNING.stale, exits = ROOMS[this.room].links.filter(r => !ROOMS[r].noPlayer);
+    if (this.linger + dt >= S.grace && exits.every(r => this.director.at(r).length)) return;
     this.linger += dt;
     if (this.linger < S.grace) return;
     if (this.linger - dt < S.grace) ui.caption(TEXT.captions.stale);
     this.director.stale(this.room, (this.hidden ? S.hiddenPerSecond : S.perSecond) * dt, S.cap);
   }
 
-  // One snack and one charger out at a time, in rooms without an item and away from the player.
-  restock() {
-    const free = Object.keys(ROOMS).filter(id => !ROOMS[id].noPlayer && id !== this.room && !this.items[id]);
-    for (const kind of ['snack', 'charger']) {
-      if (Object.values(this.items).includes(kind) || !free.length) continue;
-      const r = pick(free);
-      this.items[r] = kind;
-      free.splice(free.indexOf(r), 1);
+  // Hour at which page number `i` (from 0) appears: spread over the first 5 hours, leaving time for the last.
+  pageHour(i) { return Math.floor(i * 5 / this.pagesNeed); }
+
+  // Place every page that is due, in classrooms without an item and away from the player.
+  releasePages() {
+    const before = this.pagesOut;
+    while (this.pagesOut < this.pagesNeed && this.hour >= this.pageHour(this.pagesOut)) {
+      const free = Object.keys(ROOMS).filter(id => ROOMS[id].kind === 'class' && id !== this.room && !this.items[id]);
+      this.items[pick(free)] = 'page';
+      this.pagesOut++;
     }
+    return this.pagesOut > before;
+  }
+
+  // One snack out at a time, in a room without an item and away from the player.
+  restock() {
+    if (Object.values(this.items).includes('snack')) return;
+    this.items[pick(Object.keys(ROOMS).filter(id => !ROOMS[id].noPlayer && id !== this.room && !this.items[id]))] = 'snack';
   }
 
   // Pick up whatever lies in the player's room.
@@ -158,17 +170,16 @@ export class Night {
     if (!kind) return;
     delete this.items[this.room];
     audio.play('pickup');
-    const c = TEXT.captions, U = TUNING.supplies;
+    const c = TEXT.captions;
     if (kind === 'page') {
       this.pagesGot++;
-      ui.caption(this.pagesGot >= this.pagesNeed ? c.allPages : c.page.replace('{got}', this.pagesGot).replace('{need}', this.pagesNeed));
-    } else if (kind === 'snack') {
-      this.boost = U.snack.boost;
+      const last = this.pagesGot >= this.pagesNeed, wait = this.pagesGot === this.pagesOut; // nothing left to find yet
+      ui.caption((last ? c.allPages : wait ? c.pageNext : c.page).replace('{got}', this.pagesGot)
+        .replace('{need}', this.pagesNeed).replace('{hour}', HOURS[this.pageHour(this.pagesOut)]));
+    } else {
+      this.boost = TUNING.snack.boost;
       this.stamina = TUNING.stamina.start;
       ui.caption(c.snack);
-    } else {
-      this.battery = Math.min(TUNING.battery.start, this.battery + U.charger.battery);
-      ui.caption(c.charger);
     }
   }
 
@@ -199,8 +210,9 @@ export class Night {
     this.stamina -= TUNING.stamina.hideCost;
     this.hidden = !this.hidden;
     audio.play(this.hidden ? 'closetClose' : 'closetOpen');
-    this.director.hear('closetDoor', this.room);
+    // Getting in is silent, so hiding when you hear the warning is never held against you.
     if (this.hidden) this.director.hid(this.room);
+    else this.director.hear('closetDoor', this.room);
   }
 
   // Player toggling the laptop: opening costs stamina, closing is free so it can never trap you.
@@ -245,9 +257,10 @@ export class Night {
     }
   }
 
-  // A seeker is about to step into the player's room (TUNING.enterGrace seconds away).
+  // A seeker is about to step into the player's room, or the one the player is walking to
+  // (TUNING.enterGrace seconds away).
   onApproach(a) {
-    const { dir, side } = direction(this.room, a.room);
+    const { dir, side } = direction(a.path[0], a.room);
     audio.play('footsteps', { side });
     ui.caption(TEXT.captions.approach.replace('{dir}', dir));
   }
@@ -302,7 +315,7 @@ export class Night {
     const s = TUNING.stamina;
     const color = this.stamina < s.windedBelow ? '#ffaa55' : ui.THEME.pinkHover;
     const label = this.stamina < s.windedBelow ? 'WINDED' : 'STAMINA';
-    if (this.boost > 0) ui.bar(ctx, 20, 20, 240, 14, this.boost / TUNING.supplies.snack.boost, '#ffe27a', 'SECOND WIND');
+    if (this.boost > 0) ui.bar(ctx, 20, 20, 240, 14, this.boost / TUNING.snack.boost, '#ffe27a', 'SECOND WIND');
     else ui.bar(ctx, 20, 20, 240, 14, this.stamina / s.start, color, label);
     ui.bar(ctx, 20, 52, 240, 14, this.battery / TUNING.battery.start, this.battery < 20 ? '#ffaa55' : '#99dd99', 'BATTERY');
     ui.heading(ctx, HOURS[Math.min(this.hour, 5)], W - 24, 36, { size: 36, align: 'right', ow: 3 });
@@ -310,6 +323,7 @@ export class Night {
     ui.heading(ctx, `Night ${this.n}${pages}`, W - 24, 70, { size: 18, align: 'right', ow: 3, shadow: 0 });
     if (!this.laptop) ui.heading(ctx, ROOMS[this.room].name + (this.hidden ? ' · in the closet' : ''), W / 2, 36, { size: 26, ow: 3 });
 
+    ui.button(ctx, 'pause', 1010, 12, 60, 46, 'II', { size: 20 });
     if (!this.transit) {
       const dead = !this.laptop && this.battery <= 0;
       ui.button(ctx, 'laptop', 430, 652, 420, 56, this.laptop ? '▼ CLOSE LAPTOP' : dead ? 'BATTERY DEAD' : '▲ LAPTOP', { disabled: dead });

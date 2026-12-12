@@ -4,10 +4,10 @@
 //
 // Suspicion (TUNING.suspicion): each seeker keeps a 0-100 score per room. Sounds and sights the seeker
 // perceives raise it (in the same room or one link away), and it fades over time. On entering a room
-// with a closet, the chance to open it is base (per night) + slot bias + the room's suspicion + habit
-// (how often the player hid there tonight). Suspicion above `instant` makes a seeker open the closet
-// right away, even mid-search. Seekers that meet share what they suspect, and classroom sweepers walk
-// to rooms above `follow` first.
+// with a closet, the chance to open it is slot bias + the room's suspicion + habit (how often the player
+// hid there tonight, after the first time): nobody but a biased slot checks without a reason. Suspicion
+// above `instant` makes a seeker open the closet right away, even mid-search. Seekers that meet share
+// what they suspect, and walk to classrooms above `follow` first.
 //
 // Tension (TUNING.tension): rises while a seeker is in or next to the player's room. At 100, the
 // nearest seekers that take breaks (slot.breakRoom) are sent there, giving the player a breather.
@@ -42,12 +42,11 @@ export class Director {
     this.night = night;
     this.time = 0;
     this.agents = [];
-    this.closetBase = cfg.closetBase ?? TUNING.suspicion.base;
     this.hides = {};        // room -> times the player hid in its closet tonight
     this.tension = 0;
     this.calm = 0;          // seconds left before tension can rise again
     for (const [id, aggression] of Object.entries(cfg.aggression)) {
-      const slot = SLOTS[id];
+      const slot = SLOTS[id] && { ...SLOTS[id], ...cfg.slots?.[id] };
       const behavior = slot && behaviors[slot.behavior];
       if (!behavior) continue; // reported by validateContent()
       const a = {
@@ -122,17 +121,19 @@ export class Director {
     }
   }
 
-  // `graced`: the entry warning has already run. A step into the player's room first waits
-  // TUNING.enterGrace seconds with approaching footsteps, so the player can still hide.
+  // `graced`: the entry warning has already run. A step into the player's room, or the room the player is
+  // walking to, first waits TUNING.enterGrace (hallGrace in a hall) seconds with approaching footsteps, so the
+  // player can still hide or leave.
   step(a, graced = false) {
-    if (!graced && a.path[0] === this.night.room) {
+    const to = a.path[0], n = this.night;
+    if (!graced && (to === n.room || to === n.transit?.to)) {
       a.mode = 'entering';
-      a.t = TUNING.enterGrace;
+      a.t = ROOMS[to].kind === 'hall' ? TUNING.hallGrace : TUNING.enterGrace;
       this.tension += TUNING.tension.approach;
       this.night.onApproach(a);
       return;
     }
-    const from = a.room;
+    const from = a.from = a.room;
     a.mode = 'walk';
     a.departing = false;
     a.room = a.path.shift();
@@ -153,18 +154,27 @@ export class Director {
     if (r.closet && a.slot.checksClosets && Math.random() * 100 < this.closetOdds(a, a.room)) this.openCloset(a);
   }
 
+  // What makes seeker `a` want to open the closet in `room`, in percent points. Keys match TEXT.why.
+  closetReasons(a, room) {
+    const S = TUNING.suspicion, n = this.night, sus = a.sus[room] ?? 0;
+    const stale = room === n.room && n.linger >= TUNING.stale.grace;
+    return {
+      stale: stale ? sus : 0,
+      noise: stale ? 0 : sus,
+      habit: Math.min(S.habitMax, Math.max(0, (this.hides[room] ?? 0) - 1) * S.habitPerHide),
+      bias: a.slot.closetBias ?? 0,
+    };
+  }
+
   // Percent chance that seeker `a` opens the closet in `room` on arrival.
   closetOdds(a, room) {
-    const S = TUNING.suspicion;
-    const habit = Math.min(S.habitMax, (this.hides[room] ?? 0) * S.habitPerHide);
-    const n = this.night, fresh = room === n.room && n.linger < TUNING.stale.grace; // moved here recently
-    const base = this.closetBase * (fresh ? TUNING.stale.freshFactor : 1);
-    return Math.max(0, Math.min(100, base + (a.slot.closetBias ?? 0) + (a.sus[room] ?? 0) + habit));
+    return Math.min(100, Object.values(this.closetReasons(a, room)).reduce((x, y) => x + y, 0));
   }
 
   // Walk over to the closet and open it `closetApproach` seconds from now.
   openCloset(a) {
     a.closet = true;
+    a.why = Object.entries(this.closetReasons(a, a.room)).sort((x, y) => y[1] - x[1])[0][0]; // the main reason
     a.closetAt = a.t + (a.slot.closetApproach ?? TUNING.closetApproach);
     a.stay = Math.max(a.stay, a.closetAt + a.slot.closetTime);
     this.night.onClosetApproach(a);
@@ -249,8 +259,10 @@ export class Director {
       if (a.room === n.room) rise = Math.max(rise, T.inRoom);
       else if (ROOMS[n.room]?.links.includes(a.room) && ROOMS[a.room].kind !== 'offmap') rise = Math.max(rise, T.near);
     }
-    this.tension = rise ? this.tension + rise * dt : Math.max(0, this.tension - T.decay * dt);
-    if (this.tension >= 100) this.breather();
+    this.tension = rise ? Math.min(100, this.tension + rise * dt) : Math.max(0, this.tension - T.decay * dt);
+    // A visit always plays out: nobody is called away from, or at the door of, the player's room.
+    const visiting = this.active().some(a => a.room === n.room || (a.mode === 'entering' && a.path[0] === n.room));
+    if (this.tension >= 100 && !visiting) this.breather();
   }
 
   // Send the nearest seekers that take breaks off to their break room. Seekers mid-check stay.
@@ -274,13 +286,28 @@ export class Director {
     if (n.ended) return;
     for (const a of this.agents) {
       if (a.room !== n.room) continue;
-      if (!n.hidden || n.laptop) return n.caught(a);           // in the open, or the laptop glows
-      if (a.checking) return n.caught(a);                       // closet opened with you inside
+      // Already leaving: only a seeker coming through the very door the player is taking catches them.
+      if (n.transit) {
+        if (a.from === n.transit.to) return n.caught(a, 'door');
+        continue;
+      }
+      if (!n.hidden) return n.caught(a, 'open');
+      if (n.laptop) return n.caught(a, 'laptop');              // the screen glows through the slats
+      if (a.checking) return n.caught(a, a.why);               // closet opened with you inside
     }
   }
 }
 
 export { between };
+
+// The classroom seeker `a` suspects most, if any reaches TUNING.suspicion.follow. Not the one it is in.
+export function suspect(a) {
+  let hot = null, hotV = TUNING.suspicion.follow;
+  for (const [r, v] of Object.entries(a.sus)) {
+    if (r !== a.room && ROOMS[r].kind === 'class' && v >= hotV) { hot = r; hotV = v; }
+  }
+  return hot;
+}
 
 // Self-check of content.js. Returns a list of readable problems (empty when all is well).
 export function validateContent() {

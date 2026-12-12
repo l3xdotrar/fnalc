@@ -29,23 +29,28 @@ Open <http://localhost:8123>. To test a whole night quickly, open <http://localh
 
 ## How to play
 
-- **Goal:** find the missing pages (2 on Nights 1–2, 3 on Nights 3–5) and stay hidden until 6 AM. Walk into a room to pick up what lies there. The cameras show where pages are. At 6 AM without every page, you lose the night.
+- **Goal:** find the missing pages (2 on Nights 1–2, 3 on Nights 3–5) and stay hidden until 6 AM. Walk into a room to pick up what lies there. Pages appear one by one (at 12 and 2 AM, or at 12, 1 and 3 AM), and the cameras show where they are. At 6 AM without every page, you lose the night.
 - **Stamina:** You have 40. Changing rooms costs 20, opening the laptop costs 8 (closing is free), entering or leaving a closet costs 5. It refills at 6 per second while you aren't moving.
 - **Winded:** below 30 stamina, moving is loud. Anyone in your room or next to it hears it and comes to search. With 30 or more, moving is silent.
-- **Supplies:** one snack and one laptop charger are out at a time, in random rooms; new ones appear each hour. A snack gives a second wind: for 25 s moving costs nothing and is always silent. A charger adds 50 battery.
-- **Don't stay put:** after 45 s in one room you're warned, and every seeker slowly grows suspicious of it, faster while you hide there. Rooms you entered less than 45 s ago are safer: closets there are checked half as often.
+- **Snacks:** one snack is out at a time, in a random room; a new one appears on the hour if none is left. It gives a second wind: for 25 s moving costs nothing and is always silent.
+- **Don't stay put:** after 45 s in one room you're warned, and every seeker slowly grows suspicious of it, faster while you hide there. They come to look, and are likely to open the closet. The clock for this pauses while a seeker stands behind every way out.
 - **You're found when:**
   - a seeker comes into your room while you're in the open, or you walk into theirs
   - a seeker comes into your room while your laptop is open: the screen glows
+  - you walk into a hall and stay there after hearing someone approach: you have up to 4 s to leave
+  - you leave through the door a seeker is coming in by. Any other way out is safe
   - a seeker opens your closet. S never checks closets; N, Y and M do, if they're suspicious
 - **Suspicion:** N, Y and M open a closet only sometimes. Each one remembers what it heard, room by room, and forgets slowly. They get more suspicious when you:
-  - stumble while winded, or get in or out of a closet near them
+  - stumble while winded, or get out of a closet near them (getting in is silent)
   - open the laptop near them, or leave it open while they're next door
-  - keep hiding in the same closet
+  - hide in the same closet more than once
+  - stay in one room too long
 
-  M is more likely to check than the others. Seekers that meet share what they suspect.
-- **Breathers:** when seekers stay close to you for a while, the nearest ones leave on a break. S goes to the cafeteria; N and Y go to the library, sometimes together. M never leaves.
-- **Laptop:** cameras in all 11 rooms. Battery drains while it's open.
+  With none of these, N and Y never open a closet. The game-over screen says what gave you away.
+
+  M is more likely to check than the others, and searches each classroom for 20 s. Seekers that meet share what they suspect.
+- **Breathers:** when seekers stay close to you for a while, the nearest ones leave on a break, but never in the middle of a visit. S goes to the cafeteria; N and Y go to the library, sometimes together. M never leaves. On Night 4, S, N and Y also take longer breaks of their own, so you have time to move.
+- **Laptop:** cameras in all 11 rooms. Battery drains while it's open (about 4 min 45 s of use per night) and can't be recharged.
 
 ## Controls
 
@@ -55,6 +60,9 @@ Open <http://localhost:8123>. To test a whole night quickly, open <http://localh
 | Hide / leave the closet | Click the closet, or H | Tap |
 | Laptop | ▲ LAPTOP bar, or Tab | Tap the bar |
 | Switch camera | Click on the map, or 1–9, 0, - | Tap on the map |
+| Pause | Escape, or the II button | Tap II |
+
+The game also pauses when you switch tabs or turn your phone upright. From the pause screen you can go back to the title.
 
 **Options** (title screen): rename the characters. Names are saved in the browser and used on the game-over screen and in night intros. Leave a box empty for the default name.
 
@@ -80,7 +88,7 @@ Paths are case-sensitive on GitHub Pages: `Hall.webp` and `hall.webp` are differ
 | `ROOMS.<room>.image` | 1280×720 | Room background, **without characters**. Used both for your view of the room and for its camera. Rooms: `hallW`, `hallE`, `cross`, `innerN`, `innerS`, `W1`–`W3`, `E1`–`E3`. Classrooms can share one image |
 | `IMAGES.closet` | 1280×720, transparent | View from inside the closet: dark slats, transparent gaps where the room shows through |
 | `IMAGES.title` | 1280×720 | Title screen background |
-| `IMAGES.page`, `IMAGES.snack`, `IMAGES.charger` | Any size, transparent | Pick-ups lying on the floor, seen on cameras (drawn about 70 px tall) |
+| `IMAGES.page`, `IMAGES.snack` | Any size, transparent | Pick-ups lying on the floor, seen on cameras (drawn about 70 px tall) |
 | `SLOTS.<id>.sprites.moving` | Any size, transparent | Shown on cameras while walking, and for the first half of a stay |
 | `SLOTS.<id>.sprites.staying` | Same | From halfway through a stay |
 | `SLOTS.<id>.sprites.leaving` | Same | The last second before leaving |
@@ -111,7 +119,7 @@ Paths are case-sensitive on GitHub Pages: `Hall.webp` and `hall.webp` are differ
 | `AUDIO.gasp` | A winded move |
 | `AUDIO.laptopOpen`, `AUDIO.laptopClose`, `AUDIO.camSwitch`, `AUDIO.batteryDead` | Laptop |
 | `AUDIO.chime` | 6 AM |
-| `AUDIO.pickup` | You pick up a page, snack or charger |
+| `AUDIO.pickup` | You pick up a page or a snack |
 | `AUDIO.jumpscare` | Default jumpscare sound |
 | `SLOTS.<id>.sounds.jumpscare` | Per-character jumpscare. Overrides the default |
 
@@ -156,8 +164,8 @@ assets/
 - `TUNING` in `content.js`: night length, stamina costs, battery, move time, closet timing.
 - `NIGHTS`: each slot's aggression (0–20) and start delay.
 - `SLOTS.<id>`: move interval, hall speed, search time, closet checks (`closetBias`), breaks (`breakRoom`, `breakChance`, `breakStay`, `breakWith`).
-- `TUNING.suspicion` and `TUNING.tension`: how suspicion builds and fades, and when seekers are sent away. A night's `closetBase` sets the base chance to open a closet.
-- `TUNING.stale`: when staying in one room starts to draw seekers, and how much safer a fresh room is. `TUNING.supplies`: snack and charger strength. A night's `pages` sets how many pages it hides.
+- `TUNING.suspicion` and `TUNING.tension`: how suspicion builds and fades, and when seekers are sent away.
+- `TUNING.stale`: when staying in one room starts to draw seekers. `TUNING.snack`: how long a snack lasts. A night's `pages` sets how many pages it hides, and `slots` changes slot fields for that night only.
 
 ## Testing a night
 

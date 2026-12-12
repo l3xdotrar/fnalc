@@ -2,8 +2,8 @@
 // (passing through halls without searching them), then on to the next. Pairs with checksClosets.
 // A room it is suspicious of (TUNING.suspicion.follow or more) comes first.
 // With slot.breakRoom / breakChance / breakStay it sometimes takes a break there instead.
-import { ROOMS, TUNING } from '../../content.js';
-import { between } from '../director.js';
+import { ROOMS } from '../../content.js';
+import { between, suspect } from '../director.js';
 
 const CLASSES = Object.keys(ROOMS).filter(id => ROOMS[id].kind === 'class');
 
@@ -13,10 +13,7 @@ export default {
     if (s.breakRoom && a.room !== s.breakRoom && Math.random() < (s.breakChance ?? 0)) {
       return { room: s.breakRoom, stay: between(s.breakStay), brk: true };
     }
-    let hot = null, hotV = TUNING.suspicion.follow;
-    for (const [r, v] of Object.entries(a.sus)) {
-      if (r !== a.room && ROOMS[r].kind === 'class' && v >= hotV) { hot = r; hotV = v; }
-    }
+    const hot = suspect(a);
     if (hot) return { room: hot };
     let best = null, bestT = Infinity;
     for (const r of CLASSES) {

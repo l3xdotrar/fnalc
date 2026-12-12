@@ -1,7 +1,8 @@
 // Alternates hall and classroom, visiting the least recently searched one next.
+// A room it is suspicious of (TUNING.suspicion.follow or more) comes first.
 // From a hall it sometimes takes a break in slot.breakRoom (breakChance) and stays there a while (breakStay).
 import { ROOMS } from '../../content.js';
-import { between } from '../director.js';
+import { between, suspect } from '../director.js';
 
 function leastRecent(a, rooms) {
   let best = null, bestT = Infinity;
@@ -14,6 +15,8 @@ function leastRecent(a, rooms) {
 
 export default {
   next(a) {
+    const hot = suspect(a);
+    if (hot) return { room: hot };
     const r = ROOMS[a.room];
     const of = kind => r.links.filter(l => ROOMS[l].kind === kind);
     if (r.kind === 'offmap') return { room: r.links[0] };

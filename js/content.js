@@ -10,6 +10,16 @@ export const TEXT = {
   disclaimer: 'Unofficial fan game. Not affiliated with or endorsed by the original rights holders.',
   warning: 'This game contains flashing images, loud sounds and jumpscares.',
   found: 'You were found by {name}.',
+  // Second line of the game-over screen: what gave you away.
+  why: {
+    open: 'You were out in the open.',
+    door: 'You ran into each other in the doorway.',
+    laptop: 'The glow of your laptop gave you away.',
+    stale: 'You stayed in one room too long.',
+    habit: 'You hid in that closet too often.',
+    noise: 'Something you did nearby was heard: a stumble, a closet door, or the laptop.',
+    bias: '{name} checks closets more often than the others.',
+  },
   pagesMissing: 'It\'s 6 AM, but you only found {got} of {need} pages.',
   end: 'That is every night so far. More are coming.',
   iosFullscreen: 'Safari on iPhone can\'t play pages fullscreen. Tap Share, then Add to Home Screen, and open FNALC from the new icon.',
@@ -26,9 +36,10 @@ export const TEXT = {
     tooTired: 'Too tired.',
     batteryDead: 'The laptop battery is dead.',
     page: 'You found a page ({got}/{need}).',
+    pageNext: 'You found a page ({got}/{need}). The next one appears at {hour}.',
+    newPage: 'Another page has appeared. Check the cameras.',
     allPages: 'You have every page. Survive until 6 AM.',
     snack: '[A second wind: moving costs no stamina for a while]',
-    charger: 'Laptop charged.',
     stale: 'You\'ve stayed here a while. Someone will come to look.',
   },
 };
@@ -46,37 +57,38 @@ export const TUNING = {
   battery: { start: 100, idleDrain: 0.02, openDrain: 0.35 },
   moveTime: 1.5,                   // seconds the player takes to change rooms
   closetApproach: 1.5,             // seconds between a seeker entering and opening the closet
-  enterGrace: 2,                   // warning (approaching footsteps) before a seeker steps into your room
+  enterGrace: 2,                   // warning (approaching footsteps) before a seeker steps into your room...
+  hallGrace: 4,                    // ...longer in a hall: nowhere to hide, and leaving takes moveTime
   nearby: { chancePerSecond: 0.1, cooldown: 10 }, // movement sound while a seeker is in or next to your room
   aggressionBumpHours: [2, 4],     // every slot gets +1 aggression at these hours
   // Closet checks by suspicion (see js/ai/director.js). Scores are 0-100 per seeker per room.
   suspicion: {
-    base: 10,                      // % chance to open a closet with nothing suspicious; a night may set closetBase
     decay: 2,                      // points lost per second
     instant: 60,                   // at or above this, a seeker in the room opens the closet at once
-    follow: 40,                    // classroom sweepers go to rooms at or above this first
-    habitPerHide: 5,               // +% per time the player hid in that closet tonight...
+    follow: 40,                    // seekers go to classrooms at or above this first
+    habitPerHide: 5,               // +% per time the player hid in that closet tonight, after the first...
     habitMax: 20,                  // ...up to this
     laptopPerSecond: 3,            // open laptop: seekers one room away gain this per second
     sounds: {                      // [seekers in the room, seekers one link away]
       noise: [60, 35],             // stumbling while winded
-      closetDoor: [80, 10],        // getting into or out of a closet
+      closetDoor: [80, 10],        // getting out of a closet
       laptop: [15, 6],             // opening the laptop
     },
   },
   // Staying in one room too long: after `grace` s, every seeker grows suspicious of your room by
-  // `perSecond` (`hiddenPerSecond` while in its closet), up to `cap`: enough to draw classroom sweepers
-  // (suspicion.follow) and raise their closet odds, not to open it on sight. Changing rooms resets it.
-  // Before `grace`, the room is fresh: the night's base closet chance is multiplied by `freshFactor`.
-  stale: { grace: 45, perSecond: 4, hiddenPerSecond: 6, cap: 40, freshFactor: 0.5 },
-  // Pick-ups, taken by walking into their room. Each hour (and at the start), one snack and one charger
-  // are placed in random rooms if none is out. Snack: moving costs no stamina for `boost` s and is never
-  // loud. Charger: +`battery`. Pages (per night, NIGHTS[].pages) only appear in classrooms.
-  supplies: { snack: { boost: 25 }, charger: { battery: 50 } },
+  // `perSecond` (`hiddenPerSecond` while in its closet), up to `cap`. That brings them to look
+  // and raises their closet odds. Keep it above suspicion.follow: it fades a little before they check.
+  // Changing rooms resets it. It pauses while a seeker stands behind every way out.
+  stale: { grace: 45, perSecond: 4, hiddenPerSecond: 6, cap: 45 },
+  // Pick-ups, taken by walking into their room. Each hour (and at the start), one snack is placed in a
+  // random room if none is out: moving costs no stamina for `boost` s and is never loud.
+  // Pages (per night, NIGHTS[].pages) only appear in classrooms.
+  snack: { boost: 25 },
   // Pressure on the player. Rises per second while a seeker is in (inRoom) or next to (near) your room,
-  // jumps on an entry warning (approach), falls otherwise (decay). At 100 the nearest `sendAway`
-  // seekers that take breaks leave for their break room for `breakStay` seconds; then `cooldown` s of calm.
-  tension: { inRoom: 10, near: 4, approach: 15, decay: 3, sendAway: 2, breakStay: [15, 30], cooldown: 30 },
+  // jumps on an entry warning (approach), falls otherwise (decay). At 100, once nobody is in or entering
+  // your room (a visit always plays out), the nearest `sendAway` seekers that take breaks leave for their
+  // break room for `breakStay` seconds; then `cooldown` s of calm.
+  tension: { inRoom: 10, near: 4, approach: 15, decay: 3, sendAway: 3, breakStay: [30, 45], cooldown: 15 },
 };
 
 // Default closet position in a classroom image (1280x720 space). It is also the tap area for hiding.
@@ -89,8 +101,7 @@ export const IMAGES = {
   title: './assets/img/Protagonist_Bedroom.webp',   // title screen background (darkened for the text)
   closet: null,   // 1280x720 transparent overlay: the view from inside the closet (slats)
   page: null,     // a missing page lying in a room (any size; drawn about 70 px tall)
-  snack: null,    // a snack lying in a room
-  charger: null,  // a laptop charger lying in a room
+  snack: './assets/img/cupcake.webp',               // a snack lying in a room
 };
 
 // Optional font files (.ttf/.otf/.woff2). DDLC uses Riffic Free Bold for headings and buttons,
@@ -119,7 +130,7 @@ export const AUDIO = {
   camSwitch: null,
   batteryDead: null,
   chime: null,        // 6 AM
-  pickup: null,       // you pick up a page, snack or charger
+  pickup: null,       // you pick up a page or a snack
   jumpscare: './assets/audio/mscare.mp3',  // used when a slot has no jumpscare sound of its own
 };
 
@@ -260,10 +271,10 @@ export const SLOTS = {
     color: '#7fdc9c',
     start: 'cafeteria',
     behavior: 'classes',           // heads for the next classroom closet
-    moveInterval: 1.5,             // quick between classrooms...
-    hallFactor: 3,                 // ...but 4.5 s per step out of a hall
-    roomTime: 4,                   // short stays: moving 2 s, staying 1 s, leaving 1 s
-    leavingTime: 1,
+    moveInterval: 1.5,             // quick between classrooms
+    hallFactor: 1,                 // M never takes a break, so a slow walk would block the halls all night
+    roomTime: 20,                  // long searches: blocks a classroom instead
+    leavingTime: 2,
     checksClosets: true,
     closetApproach: 0.5,           // overrides TUNING.closetApproach: straight to the closet
     closetTime: 2,
@@ -283,8 +294,9 @@ export const SLOTS = {
 
 // aggression: 0-20 per slot (0 = never moves). startDelay: seconds before a slot starts moving.
 // hourSeconds (optional): length of one in-game hour for this night; default TUNING.hourSeconds.
-// pages: missing pages hidden in classrooms; you need all of them at 6 AM to win.
-// closetBase (optional): % chance a seeker opens a closet with nothing suspicious; default TUNING.suspicion.base.
+// pages: missing pages hidden in classrooms; you need all of them at 6 AM to win. They appear one by one,
+// spread over the night: 2 pages at 12 and 2 AM, 3 pages at 12, 1 and 3 AM.
+// slots (optional): slot fields changed for this night only, e.g. { S: { breakStay: [15, 30] } }.
 // intro: {S}, {N}, {Y}, {M} are replaced by the character's name (players can rename them in Options).
 export const NIGHTS = [
   {
@@ -292,35 +304,38 @@ export const NIGHTS = [
     hourSeconds: 40,               // 4 min first night
     startDelay: { S: 10 },
     pages: 2,
-    intro: 'Find the 2 missing pages and stay hidden until 6 AM.\nThe cameras show where things are. Don\'t stay in one room too long, and hide in a closet when someone comes close.',
+    slots: { S: { breakStay: [15, 30] } },   // S is alone: long breaks would leave the school empty
+    intro: 'Find the 2 missing pages and stay hidden until 6 AM. The second one appears at 2 AM.\nThe cameras show where things are. Don\'t stay in one room too long, and hide in a closet when someone comes close.',
   },
   {
     aggression: { S: 7, N: 5 },
     startDelay: { S: 10, N: 30 },
     pages: 2,
-    closetBase: 10,
     intro: '{N} is joining the search.\n{N} checks every classroom, and opens the closet when something seems off: noise, a closet door, a laptop glowing nearby.',
   },
   {
     aggression: { S: 8, N: 7, Y: 5 },
     startDelay: { S: 10, N: 30, Y: 50 },
     pages: 3,
-    closetBase: 12,
     intro: '{Y} is joining the search.\n{Y} checks classrooms and closets like {N}, but stays much longer. Plan around the rooms {Y} is in.',
   },
   {
     aggression: { S: 8, N: 6, Y: 5, M: 4 },
     startDelay: { S: 10, N: 30, Y: 50, M: 70 },
     pages: 3,
-    closetBase: 15,
-    intro: '{M} is joining the search.\n{M} opens closets more often and fast, is slow in the halls, and never takes a break. Watch where {M} is.',
+    // Four seekers at once leave no way through the halls, so the others take turns.
+    slots: {
+      S: { breakChance: 0.35, breakStay: [50, 80] },
+      N: { breakChance: 0.25, breakStay: [50, 80] },
+      Y: { breakChance: 0.3, breakStay: [50, 80] },
+    },
+    intro: '{M} is joining the search.\n{M} checks closets more often, searches each classroom for a long time, and never takes a break.\nThe others rest longer tonight. Move while they are gone.',
   },
   {
     aggression: { S: 9, N: 8, Y: 7, M: 6 },
     startDelay: { S: 5, N: 20, Y: 35, M: 50 },
     pages: 3,
-    closetBase: 20,
-    intro: 'They know you\'re here.\nEveryone moves faster tonight.',
+    intro: 'They know you\'re here.\nEveryone moves faster and rests less tonight.',
   },
 ];
 

@@ -19,7 +19,13 @@ export function unlock() {
   resume();
 }
 
+// Silence everything (pause, hidden tab) until release(). Taps call resume(), which must not undo it.
+let held = false;
+export function hold() { held = true; ctx?.suspend().catch(() => {}); }
+export function release() { held = false; resume(); }
+
 export function resume() {
+  if (held) return;
   // Safari uses 'interrupted' after a call, Siri or switching apps.
   if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {});
 }
