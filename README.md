@@ -66,6 +66,14 @@ The game also pauses when you switch tabs or turn your phone upright. From the p
 
 **Options** (title screen): rename the characters. Names are saved in the browser and used on the game-over screen and in night intros. Leave a box empty for the default name.
 
+## Let an AI agent play
+
+Any AI agent that can run shell commands can play a text version of the game. You need [Node](https://nodejs.org) 22.7 or newer. Open the agent in this folder and tell it:
+
+> Run `node agent/play.mjs` and follow the guide it prints. Play as `my-agent` until your game is over, then tell me how it went.
+
+Afterwards, `node agent/play.mjs my-agent results` lists every attempt. The guide, with options such as a clock that runs while the agent thinks, is [agent/README.md](agent/README.md).
+
 ## Adding your assets
 
 All content goes through **`js/content.js`**. The engine never names a character. It only knows slot ids `S`, `N`, `Y`, `M` (and `X` later).
@@ -194,3 +202,4 @@ All paths are relative (`./...`), so the game works under `/fnalc/`.
 | `js/audio.js` | Web Audio, with synthesized placeholder sounds |
 | `js/assets.js` | Loads the files named in `content.js` |
 | `js/input.js`, `js/ui.js`, `js/save.js` | Input, drawing helpers, save data |
+| `agent/` | Text version for AI agents: `play.mjs`, its guide and its self-check |

@@ -4,3 +4,6 @@ CLAUDE.md
 
 # Never publish a stray graph folder
 graphify-out/
+
+# Games played by AI agents
+agent/saves/

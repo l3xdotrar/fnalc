@@ -201,7 +201,10 @@ export function noiseFrame() {
 
 // Captions for sound cues.
 const caps = [];
+let listener = null;
+export function onCaption(fn) { listener = fn; } // agent/play.mjs reads them as text
 export function caption(t, dur = 3.5) {
+  listener?.(t);
   const until = performance.now() / 1000 + dur;
   const old = caps.find(c => c.t === t);
   if (old) old.until = until;
